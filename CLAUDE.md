@@ -20,7 +20,7 @@ The folder layout is in README.md.
 - Performance: render-on-demand in `main.js` with adaptive pixel ratio; `uv.js` caches the wave field and redraws only around the lamp. Avoid CSS blur/backdrop filters and per-glyph `will-change`.
 - UV: `uv.js` draws the background print; the page shader in `three/passport.js` (`pageMat`) makes the hidden ink glow under the lamp.
 - Phones (< 820 px): passport in the top half, text on a dark `.card` below (`css/mobile.css`), half-size textures.
-- Loader (`js/loader.js`): the e-passport chip is read: a gold antenna coil fills with the load progress, folds into the chip symbol, and the symbol flies onto the cover chip (`window.chipTarget()` in `main.js` projects its screen position) while the passport fades in. There is no tumble-in; the passport waits in its landing pose.
+- Loader (`js/loader.js`): decrypt and drop. The name cracks letter by letter with the load progress; at 100% the letters tumble off and the black panel falls away onto the passport, which waits in its landing pose. It fires `loader-out`.
 - Phones: no UV switch or lamp. Stamps are separate meshes riding the pages (`stampOn` in `three/passport.js`), never repainted into the page textures.
 - Icon: `tools/icon/build_icon.py` writes `assets/img/favicon.svg` (a lime boarding pass, transparent background).
 

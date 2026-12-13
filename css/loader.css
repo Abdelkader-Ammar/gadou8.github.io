@@ -1,30 +1,28 @@
-/* Loader: the chip read (js/loader.js). The background layer fades; the gold chip flies onto the cover. */
-.loader { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
-.ld-bg {
-  position: absolute; inset: 0; pointer-events: auto;
-  background: radial-gradient(70% 70% at 50% 50%, #161a22 0%, var(--bg) 75%);
-}
-#ld-coil { position: absolute; inset: 0; width: 100%; height: 100%; }
-
-/* the chip symbol, the same drawing as the foil on the cover */
-#ld-chip {
-  position: absolute; left: 0; top: 0; height: auto; opacity: 0;
-  transform: translate(50vw, 50vh) translate(-50%, -50%); transform-origin: 50% 50%;
-  filter: drop-shadow(0 0 10px rgba(255, 200, 90, .35));
+/* Loader: decrypt and drop (js/loader.js). The name cracks letter by letter, then the letters and the
+   black panel fall away onto the passport. */
+.loader { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
+#ld-panel {
+  position: absolute; inset: 0; pointer-events: auto; display: grid; place-items: center;
+  background: radial-gradient(70% 70% at 50% 50%, #15171c 0%, var(--bg) 75%);
 }
 
-/* HUD */
-.ld-bg > span { position: absolute; font: 500 11px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--mute); }
-.ld-bg b { color: var(--lime); font-weight: 500; }
+#ld-name {
+  position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center;
+  font: 600 clamp(20px, 5.4vw, 64px) var(--mono); letter-spacing: .06em; color: #52525b;
+}
+#ld-name span { display: inline-block; min-width: .62em; text-align: center; will-change: transform; }
+#ld-name span.done { color: var(--fg); }
+#ld-name span.busy { color: var(--lime); text-shadow: 0 0 14px rgba(198, 255, 0, .6); }
+
+/* the HUD */
+#ld-panel > .ld-hud { position: absolute; font: 500 11px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
+#ld-panel b { color: var(--lime); font-weight: 500; }
 .ld-tl { left: 28px; top: 26px; }
-.ld-tr { right: 28px; top: 26px; }
+.ld-bl { left: 28px; bottom: 26px; }
 .ld-br { right: 28px; bottom: 26px; color: var(--fg) !important; }
-#ld-hex { position: absolute; left: 28px; bottom: 26px; margin: 0; font: 500 10px/1.6 var(--mono); letter-spacing: .1em; color: rgba(161, 161, 170, .7); white-space: pre; }
-.loader.read .ld-tr { color: var(--lime); }
-.loader.err .ld-tr { color: #ff6b6b; white-space: normal; max-width: 60vw; text-align: right; }
+.loader.err .ld-bl { color: #ff6b6b; white-space: normal; max-width: 70vw; }
 
 @media (max-width: 820px) {
-  .ld-tl, #ld-hex { left: 16px; } .ld-tr, .ld-br { right: 16px; }
-  .ld-tl { top: 18px; } .ld-tr { top: 38px; left: 16px; right: auto; }
-  #ld-hex { font-size: 9px; }
+  .ld-tl, .ld-bl { left: 16px; } .ld-br { right: 16px; }
+  .ld-bl { bottom: calc(20px + env(safe-area-inset-bottom)); } .ld-br { bottom: calc(20px + env(safe-area-inset-bottom)); }
 }

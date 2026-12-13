@@ -1,8 +1,7 @@
 // Entry point: builds the page text, prints the passport, then runs the render loop.
 import { renderContent } from './content.js';
 import { lerp, clamp, isMobile } from './util.js';
-import { Vector3 } from 'three';
-import { renderer, scene, camera, world, book, setSize, DPR_MIN } from './three/stage.js';
+import { renderer, scene, camera, world, setSize, DPR_MIN } from './three/stage.js';
 import { buildPages, flushPages } from './three/pages.js';
 import { buildPassport, UVU } from './three/passport.js';
 import { poseAt, setView, LAST } from './choreo.js';
@@ -55,7 +54,7 @@ let lastInput = performance.now(), lastTick = performance.now(), floatT = 0;   /
 const touched = () => { lastInput = performance.now(); };
 ['pointermove', 'wheel', 'touchmove', 'keydown'].forEach(t => addEventListener(t, touched, { passive: true }));
 lenis.on('scroll', touched);
-const intro = { z: 0, ry: 0, rx: 0, rz: 0 };   // the passport waits in its landing pose; the loader's chip lands on it
+const intro = { z: 0, ry: 0, rx: 0, rz: 0 };   // the passport waits in its landing pose under the loader
 let spread = 0, vel = 0, lastSig = '';
 
 gsap.ticker.add(() => {
@@ -111,16 +110,4 @@ function watchFrameRate() {
 }
 
 loader.done();
-/* where the chip on the cover is on screen, for the loader's chip to land on it exactly.
-   Cover texture: 2048 x 2888 px over the 0.89-unit cover; the chip is centred at (1054, 2540) px and is
-   202 x 132 px including its stroke. Points are in the book frame (binding at x = 0, cover face at z = TOT). */
-const PXU = 0.89 / 2048, COVER_Z = 0.054;
-const chipPt = (dx, dy) => new Vector3((1054 + dx) * PXU, (1444 - 2540 - dy) * PXU, COVER_Z);
-const toScreen = v => { book.localToWorld(v).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
-window.chipTarget = () => {
-  world.updateMatrixWorld(true);
-  const [cx, cy] = toScreen(chipPt(0, 0)), [rx, ry] = toScreen(chipPt(101, 0)), [tx, ty] = toScreen(chipPt(0, -66));
-  const half = Math.hypot(rx - cx, ry - cy), up = Math.hypot(tx - cx, ty - cy);
-  return { x: cx, y: cy, w: half * 2, a: Math.atan2(ry - cy, rx - cx), sy: (up / 66) / (half / 101) };
-};
 addEventListener('loader-out', () => { lastInput = performance.now(); }, { once: true });
