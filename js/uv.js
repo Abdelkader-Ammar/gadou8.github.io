@@ -2,7 +2,7 @@
 // lamp passes over it. The switch (button or the U key) turns the lamp on with a fluorescent flicker,
 // and while it is on the lamp replaces the cursor. On touch screens the lamp follows the finger.
 import { SIDES } from './choreo.js';
-import { canvas, rand, lerp } from './util.js';
+import { canvas, rand, lerp, viewH } from './util.js';
 
 const { gsap } = window;
 const bg = document.getElementById('uv'), bx = bg.getContext('2d');
@@ -15,13 +15,13 @@ const S = 1;     // full resolution: at half, the 1 px lines looked stepped
 const spot = canvas(LR * 2, LR * 2), sx = spot.getContext('2d');
 
 export const uv = { on: false, level: 0 };        // level: brightness, flickers on the way up
-export const lamp = { x: innerWidth * 0.62, y: innerHeight * 0.4, tx: innerWidth * 0.62, ty: innerHeight * 0.4, seen: false };
+export const lamp = { x: innerWidth * 0.62, y: viewH() * 0.4, tx: innerWidth * 0.62, ty: viewH() * 0.4, seen: false };
 
 let patterns = [], cur = 0, prev = 0, fade = 1, lastSig = '', lastPaint = 0;
 
 /* ---------------- the print for chapter k: a guilloché rosette (the chapter word is its own, clearer layer) ---------------- */
 function pattern(k) {
-  const W = innerWidth, H = innerHeight, c = canvas(W, H), x = c.getContext('2d');
+  const W = innerWidth, H = viewH(), c = canvas(W, H), x = c.getContext('2d');
   const cx = W * (0.5 + (SIDES[k] || 0) * 0.26), cy = H * 0.5, R0 = Math.min(W, H) * 0.16;
   const f1 = 5 + (k % 4), f2 = 13 + k * 2;
   x.lineWidth = 1;
@@ -40,7 +40,7 @@ const getPattern = k => (patterns[k] ??= pattern(k));
 // the chapter word, big along the bottom, drawn once per chapter and shown brighter than the print
 let words = [];
 function word(k) {
-  const W = innerWidth, H = innerHeight, c = canvas(W, H), x = c.getContext('2d');
+  const W = innerWidth, H = viewH(), c = canvas(W, H), x = c.getContext('2d');
   x.font = `700 ${Math.round(W * 0.15)}px "Space Grotesk"`; x.textAlign = 'center'; x.lineWidth = 1.6;
   x.strokeStyle = 'rgba(198,255,0,.9)'; x.strokeText(WORDS[k], W / 2, H * 0.9);
   return c;
@@ -48,7 +48,7 @@ function word(k) {
 const getWord = k => (words[k] ??= word(k));
 
 export function resizeUV() {
-  bg.width = Math.round(innerWidth * S); bg.height = Math.round(innerHeight * S);
+  bg.width = Math.round(innerWidth * S); bg.height = Math.round(viewH() * S);
   patterns = []; words = []; waveCache = null; lastSig = '';
 }
 
@@ -99,10 +99,10 @@ function waves(ctx, x0, y0, x1, y1, ox, oy, bendIt) {
 }
 function getWaves() {
   if (waveCache) return waveCache;
-  waveCache = canvas(innerWidth, innerHeight);
+  waveCache = canvas(innerWidth, viewH());
   const x = waveCache.getContext('2d');
   x.lineWidth = 1; x.strokeStyle = 'rgba(160,140,255,.08)';
-  waves(x, 0, 0, innerWidth, innerHeight, 0, 0, false);
+  waves(x, 0, 0, innerWidth, viewH(), 0, 0, false);
   return waveCache;
 }
 
@@ -112,7 +112,7 @@ export function drawUV(k) {
   fade = Math.min(1, fade + 0.03);
   if (!lamp.seen && uv.on) {   // lamp on but nobody has pointed yet: it drifts on its own (off, it rests: no repaint)
     const t = performance.now() / 1000;
-    lamp.tx = innerWidth * (0.5 + 0.3 * Math.sin(t * 0.4)); lamp.ty = innerHeight * (0.5 + 0.25 * Math.sin(t * 0.53));
+    lamp.tx = innerWidth * (0.5 + 0.3 * Math.sin(t * 0.4)); lamp.ty = viewH() * (0.5 + 0.25 * Math.sin(t * 0.53));
   }
   const follow = uv.on && lamp.seen ? 1 : 0.2;   // as a cursor it must not lag
   lamp.x = lerp(lamp.x, lamp.tx, follow); lamp.y = lerp(lamp.y, lamp.ty, follow);
@@ -127,7 +127,7 @@ export function drawUV(k) {
   lastSig = sig; lastPaint = now;
 
   bx.setTransform(S, 0, 0, S, 0, 0);   // draw in CSS pixels onto the half-size canvas
-  const W = innerWidth, H = innerHeight, A = getPattern(cur), B = fade < 1 ? getPattern(prev) : null;
+  const W = innerWidth, H = viewH(), A = getPattern(cur), B = fade < 1 ? getPattern(prev) : null;
   const ox = (0.5 - lamp.x / W) * 60, oy = (0.5 - lamp.y / H) * 40;   // the print drifts against the lamp
 
   // straight lines everywhere, then the bent ones around the lamp

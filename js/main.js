@@ -1,7 +1,7 @@
 // Entry point: writes the page text, builds the passport, warms up the GPU, then runs the render loop.
 import { Vector3 } from 'three';
 import { renderContent } from './content.js';
-import { lerp, clamp, isMobile } from './util.js';
+import { lerp, clamp, isMobile, viewH, measureViewH } from './util.js';
 import { renderer, scene, camera, world, book, setSize, DPR_MIN } from './three/stage.js';
 import { buildPages } from './three/pages.js';
 import { buildPassport, UVU } from './three/passport.js';
@@ -18,7 +18,7 @@ renderContent();
 /* ---------------- size ---------------- */
 let lastW = 0, lastH = 0;
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = measureViewH();
   // phones resize every time the address bar slides; only react to real changes
   if (isMobile() && w === lastW && Math.abs(h - lastH) < 160) return;
   lastW = w; lastH = h;
@@ -57,7 +57,7 @@ window.coverOutline = () => {
   world.updateMatrixWorld(true);
   return outlineLocal.map(([px, py]) => {
     v3.set(px, py, COVER_Z); book.localToWorld(v3).project(camera);
-    return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight];
+    return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * viewH()];
   });
 };
 
@@ -130,7 +130,7 @@ gsap.ticker.add(() => {
 
   const lampMoved = drawUV(Math.round(clamp(spread, 0, LAST)));
   const dpr = renderer.getPixelRatio();
-  UVU.uLamp.value.set(lamp.x * dpr, (innerHeight - lamp.y) * dpr);
+  UVU.uLamp.value.set(lamp.x * dpr, (viewH() - lamp.y) * dpr);
   UVU.uUvR.value = 230 * dpr;
   UVU.uUvOn.value = uv.level;
 
@@ -154,7 +154,7 @@ function watchFrameRate(now) {
   const dpr = renderer.getPixelRatio();
   if (slowFrames > 40 && dpr > DPR_MIN && now - bootT > 5000) {   // judge only after load settles
     renderer.setPixelRatio(Math.max(DPR_MIN, dpr - 0.25));
-    setSize(innerWidth, innerHeight);
+    setSize(innerWidth, viewH());
     slowFrames = 0;
   }
 }

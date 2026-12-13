@@ -10,7 +10,7 @@ export const DPR_MAX = Math.min(devicePixelRatio, isMobile() ? 2 : 1.5);   // th
 export const DPR_MIN = Math.min(devicePixelRatio, isMobile() ? 1.5 : 1);   // never below this, or it goes soft
 renderer.setPixelRatio(DPR_MAX);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.82;
+renderer.toneMappingExposure = isMobile() ? 0.68 : 0.82;   // on phones the pages face the light squarely: less, or they wash out
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;   // the soft variant samples far more for a barely visible gain
 export const maxAniso = renderer.capabilities.getMaxAnisotropy();

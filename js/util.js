@@ -24,3 +24,9 @@ export function rand(seed) {
 
 /** Phones and narrow tablets get the stacked layout (see css/mobile.css). */
 export const isMobile = () => innerWidth < 820;
+
+/** Height of the fixed full-screen canvases (100lvh): steady while a phone's address bar slides.
+    Measured once per resize (measureViewH), so reading it every frame never forces a layout. */
+let vh = 0;
+export function measureViewH() { vh = document.getElementById('gl')?.clientHeight || innerHeight; return vh; }
+export const viewH = () => vh || measureViewH();
