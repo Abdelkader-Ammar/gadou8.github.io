@@ -56,6 +56,7 @@ const outlineLocal = (() => {
 const v3 = new Vector3();
 window.coverOutline = () => {
   world.updateMatrixWorld(true);
+  camera.updateMatrixWorld();   // before the first frame is drawn, the camera's matrix still has its starting position
   return outlineLocal.map(([px, py]) => {
     v3.set(px, py, COVER_Z); book.localToWorld(v3).project(camera);
     return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * viewH()];

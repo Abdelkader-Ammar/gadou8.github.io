@@ -2,7 +2,7 @@
 // lamp passes over it. The switch (button or the U key) turns the lamp on with a fluorescent flicker,
 // and while it is on the lamp replaces the cursor. On touch screens the lamp follows the finger.
 import { SIDES } from './choreo.js';
-import { canvas, rand, lerp, viewH } from './util.js';
+import { canvas, rand, lerp, viewH, isMobile } from './util.js';
 
 const { gsap } = window;
 const bg = document.getElementById('uv'), bx = bg.getContext('2d');
@@ -22,14 +22,17 @@ let patterns = [], cur = 0, prev = 0, fade = 1, lastSig = '', lastPaint = 0;
 /* ---------------- the print for chapter k: a guilloché rosette (the chapter word is its own, clearer layer) ---------------- */
 function pattern(k) {
   const W = innerWidth, H = viewH(), c = canvas(W, H), x = c.getContext('2d');
-  const cx = W * (0.5 + (SIDES[k] || 0) * 0.26), cy = H * 0.5, R0 = Math.min(W, H) * 0.16;
+  // sized to the screen, so it always fits; on phones it sits centred behind the passport, on desktop
+  // on the passport's side of the screen
+  const phone = isMobile(), s = Math.min(W, H) / 900;
+  const cx = phone ? W / 2 : W * (0.5 + (SIDES[k] || 0) * 0.26), cy = H * (phone ? 0.3 : 0.5), R0 = Math.min(W, H) * 0.16;
   const f1 = 5 + (k % 4), f2 = 13 + k * 2;
   x.lineWidth = 1;
   for (let n = 0; n < 80; n++) {
     x.strokeStyle = n % 4 === 0 ? 'rgba(255,138,216,.7)' : n % 4 === 2 ? 'rgba(143,227,255,.55)' : 'rgba(198,255,0,.6)';
     x.beginPath();
     for (let t = 0; t <= Math.PI * 2 + 0.01; t += 0.008) {
-      const rr = R0 + n * 3.4 + 38 * Math.sin(f1 * t + n * 0.05) + 14 * Math.sin(f2 * t - n * 0.035);
+      const rr = R0 + (n * 3.4 + 38 * Math.sin(f1 * t + n * 0.05) + 14 * Math.sin(f2 * t - n * 0.035)) * s;
       t ? x.lineTo(cx + rr * Math.cos(t), cy + rr * Math.sin(t)) : x.moveTo(cx + rr * Math.cos(t), cy + rr * Math.sin(t));
     }
     x.stroke();
@@ -41,7 +44,10 @@ const getPattern = k => (patterns[k] ??= pattern(k));
 let words = [];
 function word(k) {
   const W = innerWidth, H = viewH(), c = canvas(W, H), x = c.getContext('2d');
-  x.font = `700 ${Math.round(W * 0.15)}px "Space Grotesk"`; x.textAlign = 'center'; x.lineWidth = 1.6;
+  // as big as it can be while still fitting the width (EXPERIENCE is long on a phone)
+  let size = Math.round(W * 0.15);
+  do { x.font = `700 ${size}px "Space Grotesk"`; size -= 2; } while (x.measureText(WORDS[k]).width > W * 0.92 && size > 12);
+  x.textAlign = 'center'; x.lineWidth = 1.6;
   x.strokeStyle = 'rgba(198,255,0,.9)'; x.strokeText(WORDS[k], W / 2, H * 0.9);
   return c;
 }
