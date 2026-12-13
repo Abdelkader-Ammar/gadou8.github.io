@@ -65,7 +65,9 @@ function revealer(el) {
 
 export function setupReveal() {
   // the scroll cue under the cover
-  gsap.from('.hero .cue', { opacity: 0, y: 12, duration: 1, delay: 3.2 });
+  // the scroll cue comes in once the loader has handed over to the passport
+  gsap.set('.hero .cue', { opacity: 0, y: 8 });
+  addEventListener('loader-out', () => gsap.to('.hero .cue', { opacity: 1, y: 0, duration: 0.9, ease: 'power2.out', delay: 1.5 }), { once: true });
   ScrollTrigger.create({
     trigger: '.hero', start: 'top top', end: 'bottom 70%',
     onLeave: () => gsap.to('.hero .cue', { opacity: 0, duration: 0.3 }),

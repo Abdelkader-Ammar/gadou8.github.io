@@ -67,7 +67,7 @@ export function setUV(on) {
 btn.addEventListener('click', () => setUV(!uv.on));
 // the lamp is on by default on desktop: it flickers on once the loader has gone (phones have no UV)
 addEventListener('loader-out', () => {
-  if (getComputedStyle(btn).display !== 'none') setTimeout(() => { if (!uv.on) setUV(true); }, 900);
+  if (getComputedStyle(btn).display !== 'none') setTimeout(() => { if (!uv.on) setUV(true); }, 1900);
 }, { once: true });
 addEventListener('resize', () => { if (uv.on && getComputedStyle(btn).display === 'none') setUV(false); });
 addEventListener('keydown', e => { if ((e.key === 'u' || e.key === 'U') && !e.metaKey && !e.ctrlKey && !e.altKey) setUV(!uv.on); });

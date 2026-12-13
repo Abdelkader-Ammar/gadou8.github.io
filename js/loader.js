@@ -1,6 +1,7 @@
 // Loader: the progress bar is the passport's outline. One thin silver line traces the edge of the cover,
-// at the exact place and angle the 3D passport will sit, as the site loads. When it closes, the screen
-// fades and the real passport is inside the line; then the line fades too.
+// at the exact place and angle the 3D passport will sit, as the site loads. When it closes, the real
+// passport fades in inside the line first, then the rest of the screen opens around it and the line goes.
+// The dark backdrop is painted on the same canvas, so the inside of the outline can be cleared on its own.
 // main.js reports progress through window.loader and gives the outline through window.coverOutline().
 (() => {
   // always start at the top: the outline is traced where the passport sits on the landing page
@@ -39,10 +40,26 @@
   };
   addEventListener('resize', () => { cached = null; });
 
-  function draw(p, alpha, pct) {
+  // the backdrop: the same gradient as the page behind (css/base.css body::before), so fading it hides no seam
+  function backdrop() {
+    x.save(); x.translate(W * 0.34, H * 0.45); x.scale(W * 1.1, H * 0.8);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, '#1c1e24'); g.addColorStop(0.45, '#101115'); g.addColorStop(0.75, '#0b0c0f'); g.addColorStop(1, '#0b0c0f');
+    x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore();
+  }
+  const ease = t => t * t * (3 - 2 * t);
+
+  // inside: how much backdrop is left inside the outline; outside: how much is left around it
+  function draw(p, alpha, pct, inside = 1, outside = 1) {
     x.clearRect(0, 0, W, H);
     const pts = outline();
+    if (outside > 0) { x.globalAlpha = outside; backdrop(); x.globalAlpha = 1; }
     if (!pts) return;
+    if (inside < outside) {   // clear the inside of the outline down to its own level: the passport shows through
+      x.globalCompositeOperation = 'destination-out'; x.globalAlpha = 1 - inside / Math.max(outside, 1e-3);
+      x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.fill();
+      x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+    }
     x.lineJoin = x.lineCap = 'round';
     // the whole shape, barely there
     x.globalAlpha = alpha * 0.14; x.strokeStyle = '#f4f4f5'; x.lineWidth = 1;
@@ -66,20 +83,21 @@
     const minT = calm ? 1 : Math.min(1, (now - t0) / MIN_MS);
     shown += (Math.min(target, done ? 1 : 0.97, minT) - shown) * 0.09;
     draw(shown, 1, true);
+    if (bg.style.background !== 'none') bg.style.background = 'none';   // the canvas paints the backdrop from here
     if (done && shown > 0.997) return finish();
     requestAnimationFrame(frame);
   }
 
-  // the screen fades and the passport is inside the line; then the line goes too
+  // the passport appears inside the line, then the screen opens around it, then the line fades
   function finish() {
     finished = true; live = true;
     window.dispatchEvent(new Event('loader-out'));
-    const t1 = performance.now(), FADE = calm ? 1 : 800, LINE = calm ? 1 : 500;
+    const t1 = performance.now(), s = calm ? 0.01 : 1;
+    const span = (k, a, b) => ease(Math.max(0, Math.min(1, (k - a * s) / ((b - a) * s))));
     const step = now => {
       const k = now - t1;
-      bg.style.opacity = 1 - Math.min(1, k / FADE);
-      const line = 1 - Math.max(0, Math.min(1, (k - FADE * 0.7) / LINE));
-      draw(1, line, false);
+      const inside = 1 - span(k, 0, 650), outside = 1 - span(k, 380, 1250), line = 1 - span(k, 900, 1500);
+      draw(1, line, false, inside, outside);
       if (line > 0) return requestAnimationFrame(step);
       root.remove(); unlock();
     };
