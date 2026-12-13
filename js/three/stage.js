@@ -5,11 +5,14 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isMobile } from '../util.js';
 
 export const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true, alpha: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, isMobile() ? 2 : 1.5));
+// sharp but affordable: phones have small screens with dense pixels, desktops big ones
+export const DPR_MAX = Math.min(devicePixelRatio, isMobile() ? 2 : 1.25);
+export const DPR_MIN = Math.min(devicePixelRatio, isMobile() ? 1.5 : 1);   // never below this, or it goes soft
+renderer.setPixelRatio(DPR_MAX);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.82;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;   // the soft variant samples far more for a barely visible gain
 export const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
 export const scene = new THREE.Scene();
@@ -53,7 +56,7 @@ export const book = new THREE.Group();
 world.rotation.x = -0.58;
 world.add(book); scene.add(world);
 
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.45 }));
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), new THREE.ShadowMaterial({ opacity: 0.45 }));   // only under the book: fewer shadow lookups
 ground.position.z = -0.0005; ground.receiveShadow = true;
 book.add(ground);
 

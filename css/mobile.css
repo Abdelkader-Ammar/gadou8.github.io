@@ -1,5 +1,5 @@
 /* Phones and narrow tablets: the passport holds the top of the screen and the text comes up
-   underneath it on a dark card. The passport framing for this layout is in js/choreo.js. */
+   underneath it, over a dark fade. The passport framing for this layout is in js/choreo.js. */
 @media (max-width: 820px) {
   :root { --gut: 16px; }
 
@@ -12,12 +12,17 @@
   .turn { height: 70vh; }
 
   .col, .col.left { width: auto; margin: 0 var(--gut); }
-  .chapter, .entry, .certs, .proj { min-height: 100vh; min-height: 100svh; justify-content: flex-end; padding-bottom: 3svh; }
+  .chapter, .entry, .certs, .proj { min-height: 100vh; min-height: 100svh; justify-content: flex-end; padding-bottom: calc(3svh + env(safe-area-inset-bottom)); }
 
-  .card {
-    padding: 20px 18px 18px; border: 1px solid rgba(255, 255, 255, .07); border-radius: 18px;
-    background: rgba(13, 14, 18, .9);   /* solid, not frosted: a backdrop blur over the 3D canvas costs every frame */
+  /* no box: the text sits on the page, over a dark fade at the bottom of the screen (.scrim) */
+  .card { padding: 0 6px 4px; }
+  .scrim {
+    position: fixed; left: 0; right: 0; bottom: 0; height: 58vh; z-index: 1; pointer-events: none;
+    background: linear-gradient(rgba(11, 12, 15, 0), rgba(11, 12, 15, .86) 34%, var(--bg) 70%);
+    transition: opacity .6s ease;
   }
+  html.at-cover .scrim { opacity: 0; }
+  main { z-index: 2; }
 
   .pf { gap: 8px 22px; margin-top: 14px; }
   .edu li { grid-template-columns: 74px 1fr; gap: 12px; padding: 11px 0; }
@@ -25,12 +30,13 @@
   .edu .org { font-size: 12.5px; }
 
   .exp-clip { width: 100%; -webkit-mask: none; mask: none; }
-  .exp-track { align-items: flex-end; gap: 12px; padding: 0 var(--gut) calc(3svh + 22px); }
+  .exp { height: 100vh; height: 100svh; }   /* the visible height: 100vh reaches under the browser's toolbar */
+  .exp-track { align-items: flex-end; gap: 12px; padding: 0 var(--gut) calc(3svh + 26px + env(safe-area-inset-bottom)); }
   .xcard { flex-basis: calc(100vw - 2 * var(--gut)); }
   .xcard h2 { font-size: clamp(28px, 8vw, 38px); }
-  .exp-meter { left: var(--gut); bottom: 3svh; }
+  .exp-meter { left: var(--gut); bottom: calc(3svh + env(safe-area-inset-bottom)); }
 
-  .uvbtn { top: 14px; right: 14px; padding: 7px 12px 7px 9px; }
+  .uvbtn, .lamp { display: none; }   /* no UV lamp on phones */
   .btn { flex: 1 1 auto; text-align: center; }
   .rail { right: 4px; top: 44%; }
   .rail button { padding: 3px 0 3px 6px; }

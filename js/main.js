@@ -1,7 +1,8 @@
 // Entry point: builds the page text, prints the passport, then runs the render loop.
 import { renderContent } from './content.js';
 import { lerp, clamp, isMobile } from './util.js';
-import { renderer, scene, camera, world, setSize } from './three/stage.js';
+import { Vector3 } from 'three';
+import { renderer, scene, camera, world, book, setSize, DPR_MIN } from './three/stage.js';
 import { buildPages, flushPages } from './three/pages.js';
 import { buildPassport, UVU } from './three/passport.js';
 import { poseAt, setView, LAST } from './choreo.js';
@@ -54,12 +55,12 @@ let lastInput = performance.now(), lastTick = performance.now(), floatT = 0;   /
 const touched = () => { lastInput = performance.now(); };
 ['pointermove', 'wheel', 'touchmove', 'keydown'].forEach(t => addEventListener(t, touched, { passive: true }));
 lenis.on('scroll', touched);
-const intro = { z: 1.6, ry: 1.1, rx: 0.5, rz: -0.6 };   // the passport tumbles in once the loader lifts
+const intro = { z: 0, ry: 0, rx: 0, rz: 0 };   // the passport waits in its landing pose; the loader's chip lands on it
 let spread = 0, vel = 0, lastSig = '';
 
 gsap.ticker.add(() => {
   spread = lerp(spread, turns.reduce((a, b) => a + b, 0), 0.12);
-  const open = passport.update(spread), idle = 1 - open;
+  const { open, inked } = passport.update(spread), idle = 1 - open;
   const P = poseAt(spread);
   // the idle float runs on its own clock, which pauses after 8 s without input (no GPU work while you read)
   const nowMs = performance.now();
@@ -85,7 +86,7 @@ gsap.ticker.add(() => {
   // render only when the passport moved, a page was reprinted, or the lit lamp moved over the pages
   world.updateMatrixWorld();
   const sig = world.matrixWorld.elements.map(v => v.toFixed(5)).join(',') + camera.position.z.toFixed(4) + spread.toFixed(5);
-  if (sig !== lastSig || printed || (uvChanged && uv.level > 0.002)) {
+  if (sig !== lastSig || printed || inked || (uvChanged && uv.level > 0.002)) {
     renderer.render(scene, camera); lastSig = sig;
     watchFrameRate();
   } else lastFrame = 0;
@@ -95,21 +96,31 @@ gsap.ticker.add(() => {
    If frames keep running long while the passport moves (a slow GPU), render fewer pixels,
    one step at a time. It never goes back up, so it can't oscillate. */
 let lastFrame = 0, slowFrames = 0;
+const bootT = performance.now();
 function watchFrameRate() {
   const now = performance.now(), dt = lastFrame ? now - lastFrame : 0;
   lastFrame = now;
   if (!dt) return;
   slowFrames = dt > 22 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
   const dpr = renderer.getPixelRatio();
-  if (slowFrames > 24 && dpr > 1) {
-    renderer.setPixelRatio(Math.max(1, dpr - 0.25));
+  if (slowFrames > 40 && dpr > DPR_MIN && performance.now() - bootT > 5000) {   // judge only after load settles
+    renderer.setPixelRatio(Math.max(DPR_MIN, dpr - 0.25));
     setSize(innerWidth, innerHeight);
     slowFrames = 0;
   }
 }
 
 loader.done();
-addEventListener('loader-out', () => {
-  lastInput = performance.now();
-  gsap.to(intro, { z: 0, ry: 0, rx: 0, rz: 0, duration: 2.2, ease: 'expo.out' });
-}, { once: true });
+/* where the chip on the cover is on screen, for the loader's chip to land on it exactly.
+   Cover texture: 2048 x 2888 px over the 0.89-unit cover; the chip is centred at (1054, 2540) px and is
+   202 x 132 px including its stroke. Points are in the book frame (binding at x = 0, cover face at z = TOT). */
+const PXU = 0.89 / 2048, COVER_Z = 0.054;
+const chipPt = (dx, dy) => new Vector3((1054 + dx) * PXU, (1444 - 2540 - dy) * PXU, COVER_Z);
+const toScreen = v => { book.localToWorld(v).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; };
+window.chipTarget = () => {
+  world.updateMatrixWorld(true);
+  const [cx, cy] = toScreen(chipPt(0, 0)), [rx, ry] = toScreen(chipPt(101, 0)), [tx, ty] = toScreen(chipPt(0, -66));
+  const half = Math.hypot(rx - cx, ry - cy), up = Math.hypot(tx - cx, ty - cy);
+  return { x: cx, y: cy, w: half * 2, a: Math.atan2(ry - cy, rx - cx), sy: (up / 66) / (half / 101) };
+};
+addEventListener('loader-out', () => { lastInput = performance.now(); }, { once: true });

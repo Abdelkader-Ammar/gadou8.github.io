@@ -10,6 +10,7 @@ const lampEl = document.getElementById('lamp');
 const btn = document.getElementById('uvbtn'), stateEl = document.getElementById('uvstate');
 const WORDS = ['GADOU8', 'IDENTITY', 'EDUCATION', 'EXPERIENCE', 'EXPERIENCE', 'PROJECTS', 'NEXT STOP'];
 const LR = 300;                                   // lamp radius on the background, px
+const S = 0.5;   // the print is faint: half resolution looks the same and costs a quarter
 const spot = canvas(LR * 2, LR * 2), sx = spot.getContext('2d');
 
 export const uv = { on: false, level: 0 };        // level: brightness, flickers on the way up
@@ -19,7 +20,7 @@ let patterns = [], cur = 0, prev = 0, fade = 1, lastSig = '';
 
 /* ---------------- the print for chapter k: a guilloché rosette, microtext rings and the chapter word ---------------- */
 function pattern(k) {
-  const W = bg.width, H = bg.height, c = canvas(W, H), x = c.getContext('2d');
+  const W = innerWidth, H = innerHeight, c = canvas(W, H), x = c.getContext('2d');
   const cx = W * (0.5 + (SIDES[k] || 0) * 0.26), cy = H * 0.5, R0 = Math.min(W, H) * 0.16;
   const f1 = 5 + (k % 4), f2 = 13 + k * 2;
   x.lineWidth = 1;
@@ -47,7 +48,7 @@ function pattern(k) {
 const getPattern = k => (patterns[k] ??= pattern(k));
 
 export function resizeUV() {
-  bg.width = Math.round(innerWidth); bg.height = Math.round(innerHeight);
+  bg.width = Math.round(innerWidth * S); bg.height = Math.round(innerHeight * S);
   patterns = []; waveCache = null; lastSig = '';
 }
 
@@ -64,12 +65,12 @@ export function setUV(on) {
   } else gsap.to(uv, { level: 0, duration: 0.3, ease: 'power2.in' });
 }
 btn.addEventListener('click', () => setUV(!uv.on));
+addEventListener('resize', () => { if (uv.on && getComputedStyle(btn).display === 'none') setUV(false); });
 addEventListener('keydown', e => { if ((e.key === 'u' || e.key === 'U') && !e.metaKey && !e.ctrlKey && !e.altKey) setUV(!uv.on); });
 
 const aim = (x, y) => { lamp.tx = x; lamp.ty = y; lamp.seen = true; };
 addEventListener('pointermove', e => aim(e.clientX, e.clientY));
-addEventListener('touchstart', e => aim(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
-addEventListener('touchmove', e => aim(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+// (no lamp on phones: touches don't move it, and the switch is hidden there)
 
 /* ---------------- drawing ----------------
    Performance: the wave field is drawn once per screen size; each frame only redraws the patch
@@ -94,10 +95,10 @@ function waves(ctx, x0, y0, x1, y1, ox, oy, bendIt) {
 }
 function getWaves() {
   if (waveCache) return waveCache;
-  waveCache = canvas(bg.width, bg.height);
+  waveCache = canvas(innerWidth, innerHeight);
   const x = waveCache.getContext('2d');
   x.lineWidth = 1; x.strokeStyle = 'rgba(160,140,255,.08)';
-  waves(x, 0, 0, bg.width, bg.height, 0, 0, false);
+  waves(x, 0, 0, innerWidth, innerHeight, 0, 0, false);
   return waveCache;
 }
 
@@ -116,7 +117,8 @@ export function drawUV(k) {
   lastSig = sig;
 
   lampEl.style.transform = `translate3d(${lamp.x}px, ${lamp.y}px, 0)`;
-  const W = bg.width, H = bg.height, A = getPattern(cur), B = fade < 1 ? getPattern(prev) : null;
+  bx.setTransform(S, 0, 0, S, 0, 0);   // draw in CSS pixels onto the half-size canvas
+  const W = innerWidth, H = innerHeight, A = getPattern(cur), B = fade < 1 ? getPattern(prev) : null;
   const ox = (0.5 - lamp.x / W) * 60, oy = (0.5 - lamp.y / H) * 40;   // the print drifts against the lamp
 
   // straight lines everywhere, then the bent ones around the lamp

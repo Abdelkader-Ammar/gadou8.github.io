@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DATA } from '../data.js';
-import { canvas, rand, smooth, clamp, lerp, isMobile } from '../util.js';
-import { CW, CT, PT, PW, PH, TOT, NLEAF, EPS, STACK, SEG } from './dims.js';
+import { canvas, smooth, clamp, lerp, isMobile } from '../util.js';
+import { CW, CT, PT, PW, PH, TOT, NLEAF, EPS, STACK, SEG, PX, PY } from './dims.js';
 import { book, maxAniso, STUDIO } from './stage.js';
 import { texOf } from './pages.js';
 import { ticketArt, ticketOutline, uvArt, TICKET_W, TICKET_H } from './print.js';
@@ -18,16 +18,8 @@ export const UVU = {
   uUvOn: { value: 0 },                                  // lamp brightness, 0..1
 };
 
-const paperBump = (() => {
-  const c = canvas(256, 256), x = c.getContext('2d'), d = x.createImageData(256, 256), r = rand(5);
-  for (let i = 0; i < d.data.length; i += 4) { const v = 120 + r() * 40; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
-  x.putImageData(d, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 6);
-  return t;
-})();
-
 function pageMat(map, side) {
-  const m = new THREE.MeshStandardMaterial({ map, side, roughness: 0.9, bumpMap: paperBump, bumpScale: 0.35, alphaTest: 0.5 });
+  const m = new THREE.MeshStandardMaterial({ map, side, roughness: 0.9, alphaTest: 0.5 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, UVU);
     sh.fragmentShader = 'uniform vec2 uLamp;\nuniform float uUvR;\nuniform sampler2D uUvMap;\nuniform float uUvOn;\n' +
@@ -58,12 +50,21 @@ function outerFace(g) {
 }
 
 const shadowy = m => { m.castShadow = true; m.receiveShadow = true; return m; };
+const receives = m => { m.receiveShadow = true; return m; };   // lies flat: casting would only cost a shadow pass
+const ANISO = Math.min(4, maxAniso);
 
 /* ---------------- bending leaves ---------------- */
 // A leaf is a strip of SEG segments hinged at the binding. theta is the turn angle (0 flat right,
 // PI flat left); the free edge lags behind the hinge so the page curls as it turns.
 function bend(L, theta, z0) {
   if (L.th === theta && L.z0 === z0) return;
+  if (L.th === theta) {   // same curve, different height (the stacks grow and shrink): just slide it
+    const dz = z0 - L.z0;
+    L.z0 = z0;
+    shiftZ(L.g, dz);
+    L.riders.forEach(r => shiftZ(r.g, dz));
+    return;
+  }
   L.th = theta; L.z0 = z0;
   const pos = L.g.attributes.position, ds = PW / SEG, lag = 0.6 * Math.sin(theta) ** 2;
   const X = [0], Z = [0], A = [];
@@ -77,6 +78,12 @@ function bend(L, theta, z0) {
   pos.needsUpdate = true; L.g.computeVertexNormals();
   Object.assign(L, { X, Z, A });
   L.riders.forEach(r => ride(L, r));
+}
+
+function shiftZ(g, dz) {
+  const arr = g.attributes.position.array;
+  for (let i = 2; i < arr.length; i += 3) arr[i] += dz;
+  g.attributes.position.needsUpdate = true;
 }
 
 // a flat object lying on a leaf follows its curve (s = distance from the binding, y = along the page)
@@ -98,7 +105,7 @@ export async function buildPassport(pages) {
   const dir = isMobile() ? 'assets/textures/sm/' : 'assets/textures/';
   const loader = new THREE.TextureLoader();
   const tex = (file, srgb) => new Promise((ok, fail) => loader.load(dir + file, t => {
-    t.flipY = false; t.anisotropy = maxAniso;
+    t.flipY = false; t.anisotropy = ANISO;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     ok(t);
   }, undefined, () => fail(new Error(file + ' failed to load'))));
@@ -113,20 +120,17 @@ export async function buildPassport(pages) {
   gltf.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.translate(CW / 2, 0, 0); geo[o.name] = g; } });
 
   /* covers: navy pebbled leather, with the gold foil as its own polished layer */
-  const leather = new THREE.MeshPhysicalMaterial({
-    map: color, normalMap: normal, normalScale: new THREE.Vector2(1, -1),
-    roughnessMap: orm, roughness: 1, metalness: 0, clearcoat: 0.06, clearcoatRoughness: 0.6,
+  const leather = new THREE.MeshStandardMaterial({
+    map: color, normalMap: normal, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, roughness: 1, metalness: 0,
   });
-  const gold = new THREE.MeshPhysicalMaterial({
+  const gold = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#ffe394'), metalness: 1, roughness: 0.2, envMap: STUDIO, envMapIntensity: 2.1,
     emissive: new THREE.Color('#6b4a12'), emissiveIntensity: 0.35,
     alphaMap: foil, alphaTest: 0.45, normalMap: normal, normalScale: new THREE.Vector2(0.4, -0.4),
-    iridescence: 0.12, iridescenceIOR: 1.3, iridescenceThicknessRange: [300, 420],
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
-  const plain = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#1c2a40'), normalMap: backNormal, normalScale: new THREE.Vector2(1, -1),
-    roughness: 0.8, clearcoat: 0.06, clearcoatRoughness: 0.6,
+  const plain = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#1c2a40'), normalMap: backNormal, normalScale: new THREE.Vector2(1, -1), roughness: 0.78,
   });
 
   book.add(shadowy(new THREE.Mesh(geo.Back, plain)));
@@ -136,9 +140,9 @@ export async function buildPassport(pages) {
   coverPivot.add(shadowy(new THREE.Mesh(geo.Front, leather)), new THREE.Mesh(outerFace(geo.Front), gold));
 
   /* endpapers glued inside the covers */
-  const endF = shadowy(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), pageMat(texOf(pages.endFront), THREE.FrontSide)));
+  const endF = receives(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), pageMat(texOf(pages.endFront), THREE.FrontSide)));
   endF.rotation.y = Math.PI; endF.position.set(PW / 2, 0, PT / 2 - 0.0008); coverPivot.add(endF);
-  const endB = shadowy(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), pageMat(texOf(pages.endBack), THREE.FrontSide)));
+  const endB = receives(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), pageMat(texOf(pages.endBack), THREE.FrontSide)));
   endB.position.set(PW / 2, 0, CT + 0.0006); book.add(endB);
 
   /* page blocks: the paper you don't turn, one each side, rounded on the outer corners */
@@ -157,19 +161,19 @@ export async function buildPassport(pages) {
     new THREE.MeshStandardMaterial({ color: '#e6dfcd', roughness: 0.95, side: THREE.DoubleSide }),
     new THREE.MeshStandardMaterial({ map: edges, roughness: 0.92, side: THREE.DoubleSide }),
   ];
-  const blockR = shadowy(new THREE.Mesh(blockGeo, blockMat)); blockR.position.z = CT; book.add(blockR);
-  const blockL = shadowy(new THREE.Mesh(blockGeo, blockMat)); blockL.position.z = CT; blockL.scale.x = -1; book.add(blockL);
+  const blockR = receives(new THREE.Mesh(blockGeo, blockMat)); blockR.position.z = CT; book.add(blockR);
+  const blockL = receives(new THREE.Mesh(blockGeo, blockMat)); blockL.position.z = CT; blockL.scale.x = -1; book.add(blockL);
 
   /* the leaves */
   const leaves = pages.leaves.map(([front, back]) => {
     const g = new THREE.PlaneGeometry(PW, PH, SEG, 1); g.translate(PW / 2, 0, 0);
     const pos = g.attributes.position, rest = [];
     for (let i = 0; i < pos.count; i++) rest.push(pos.getX(i));
-    const a = shadowy(new THREE.Mesh(g, pageMat(texOf(front), THREE.FrontSide)));
-    const b = shadowy(new THREE.Mesh(g, pageMat(texOf(back, true), THREE.BackSide)));
+    const a = receives(new THREE.Mesh(g, pageMat(texOf(front), THREE.FrontSide)));
+    const b = receives(new THREE.Mesh(g, pageMat(texOf(back, true), THREE.BackSide)));
     a.frustumCulled = b.frustumCulled = false;
     book.add(a, b);
-    return { g, rest, riders: [], th: -1 };
+    return { g, rest, riders: [], th: -1, meshes: [a, b] };
   });
 
   /* boarding passes: longer than the passport is tall, so both ends stick out */
@@ -177,7 +181,7 @@ export async function buildPassport(pages) {
   const ON = [[2, 0.44, 0.035], [3, 0.47, -0.05]];   // [leaf, centre distance from the binding, tilt]
   const outline = new THREE.CanvasTexture(ticketOutline());
   DATA.experience.slice(0, ON.length).forEach((flight, i) => {
-    const t = new THREE.CanvasTexture(ticketArt(flight, i)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+    const t = new THREE.CanvasTexture(ticketArt(flight, i)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
     const g = new THREE.PlaneGeometry(TL, TWD, 28, 40);   // fine across the page so it follows the curl instead of cutting through it
     const [leaf, sc, rot] = ON[i], P = g.attributes.position, s = [], y = [];
     for (let k = 0; k < P.count; k++) {
@@ -191,6 +195,27 @@ export async function buildPassport(pages) {
     book.add(front, backSide);
     leaves[leaf].riders.push({ g, s, y, off: 0.0005 });
   });
+
+  /* stamps: each one is a small mesh riding its page, so fading it never reprints the page */
+  const inks = [];
+  function stampOn(leaf, side, art, cx, cy, rot, scale, ink) {
+    const t = new THREE.CanvasTexture(art); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
+    const g = new THREE.PlaneGeometry(1, 1, 8, 8), P = g.attributes.position, s = [], y = [];
+    const w = art.width * scale, h = art.height * scale, c = Math.cos(rot), sn = Math.sin(rot);
+    for (let k = 0; k < P.count; k++) {
+      const lx = P.getX(k) * w, ly = -P.getY(k) * h;                        // stamp-local, canvas pixels (y down)
+      const X = cx + lx * c - ly * sn, Y = cy + lx * sn + ly * c;            // where it lands on the page canvas
+      s.push(side === 'R' ? X / PX * PW : (1 - X / PX) * PW); y.push((0.5 - Y / PY) * PH);
+    }
+    const mat = new THREE.MeshStandardMaterial({
+      map: t, transparent: true, opacity: 0, depthWrite: false, roughness: 0.9, side: THREE.DoubleSide,
+    });
+    const m = receives(new THREE.Mesh(g, mat)); m.frustumCulled = false; m.visible = false;
+    book.add(m);
+    leaves[leaf].riders.push({ g, s, y, off: side === 'R' ? 0.0007 : -0.0007 });
+    inks.push({ m, mat, ink, last: -1, L: leaves[leaf], side, up: null });
+  }
+  pages.stamps.forEach(st => stampOn(st.leaf, st.side, st.art, st.x, st.y, st.rot, st.scale, st.ink));
 
   /** Pose the passport for spread position p (0 closed … 6 last spread). */
   function update(p) {
@@ -208,8 +233,19 @@ export async function buildPassport(pages) {
     leaves.forEach((L, i) => {
       const th = smooth(clamp(p - 1 - i)) * Math.PI;
       bend(L, th, lerp(CT + hR + (NLEAF - i) * EPS, CT + hL + (i + 1) * EPS, th / Math.PI));
+      const turning = th > 0.002 && th < Math.PI - 0.002;   // only a page in the air casts a shadow
+      L.meshes[0].castShadow = L.meshes[1].castShadow = turning;
     });
-    return open;
+    // stamp ink: an opacity per stamp; report a change so the frame gets drawn
+    let inked = false;
+    inks.forEach(k => {
+      // a stamp shows only while its side of the page faces up (front before the turn, back after)
+      const up = k.side === 'R' ? k.L.th < Math.PI / 2 : k.L.th > Math.PI / 2;
+      const v = Math.round(k.ink() * 1000) / 1000;
+      if (v === k.last && up === k.up) return;
+      k.last = v; k.up = up; k.mat.opacity = v; k.m.visible = up && v > 0.005; inked = true;
+    });
+    return { open, inked };
   }
 
   return { update };

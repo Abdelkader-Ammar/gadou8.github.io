@@ -1,6 +1,6 @@
 // Scrolling: smooth scroll, page turns, the stamps of chapter 02, the horizontal track of chapter 03,
 // and the soft snap that settles the page on each chapter's resting point.
-import { reprint, stamped, projInk } from './three/pages.js';
+import { stamped, projInk } from './three/pages.js';
 import { isMobile } from './util.js';
 
 const { gsap, ScrollTrigger, Lenis } = window;
@@ -16,11 +16,9 @@ gsap.ticker.lagSmoothing(0);
 export const turns = [0, 0, 0, 0, 0, 0];
 
 export function setupScroll(pages) {
-  const eduPages = pages.edu;
   /* 02: degree and diploma stamp one at a time; the certifications land all at once */
   const fadeStamp = (i, v) => gsap.to(stamped, {
     [i]: v, duration: v ? 0.9 : 0.3, ease: 'power2.out', overwrite: 'auto',
-    onUpdate: () => reprint(eduPages[Math.floor(i / 3)]),
   });
   document.querySelectorAll('.entry').forEach(el => {
     const i = +el.dataset.i;
@@ -72,7 +70,7 @@ export function setupScroll(pages) {
     inked = active;
     gsap.to(projInk, {
       ...Object.fromEntries(projInk.map((_, i) => [i, active < 0 || i === active ? 1 : 0])),
-      duration: 0.5, ease: 'power2.out', overwrite: 'auto', onUpdate: () => pages.proj.forEach(reprint),
+      duration: 0.5, ease: 'power2.out', overwrite: 'auto',
     });
   };
   setupSnap(track, dist, inkProjects);
@@ -120,6 +118,7 @@ function setupSnap(track, dist, inkProjects) {
     focused = j;
     [...rail.children].forEach((b, i) => b.classList.toggle('on', i === j));
     rail.classList.toggle('away', j === 0);   // the landing page is only the passport
+    document.documentElement.classList.toggle('at-cover', j === 0);
     const o = owners[j];
     inkProjects(o && o.matches('.proj') ? +o.dataset.i : -1);
   }

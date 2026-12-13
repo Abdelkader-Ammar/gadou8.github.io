@@ -58,6 +58,10 @@
 .btn:hover { border-color: var(--fg); }
 .btn.lime { background: var(--lime); color: var(--bg); border-color: var(--lime); }
 
+/* phones only (css/mobile.css) */
+.scrim { display: none; }
+@media (max-width: 820px) { .scrim { display: block; } }
+
 /* the chapter rail: one tick per resting point, the current one in lime */
 .rail { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; transition: opacity .5s; }
 .rail.away { opacity: 0; pointer-events: none; }

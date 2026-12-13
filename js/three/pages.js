@@ -1,4 +1,4 @@
-// The page canvases: which page shows what, and reprinting a page when its stamps change.
+// The page canvases: which page shows what. Stamps are listed here and drawn as layers by three/passport.js.
 import * as THREE from 'three';
 import { DATA } from '../data.js';
 import { canvas } from '../util.js';
@@ -28,33 +28,29 @@ function page(draw) {
 export function buildPages(photo) {
   const data = page(x => drawData(x, photo));
 
-  const edu = [0, 1].map(k => page(x => {
-    paper(x, k ? 'R' : 'L', 1 + k, 2 + k, 'VISAS · ENTRIES');
-    EDU_SLOTS[k].forEach(([sx, sy, rot], j) => {
-      const i = k * 3 + j;
-      if (i >= DATA.education.length || !stamped[i]) return;
-      const art = stampArt(DATA.education[i].stamp, i), sc = 0.82;
-      x.save(); x.translate(sx * PX, sy * PY); x.rotate(rot);
-      x.globalAlpha = 0.97 * stamped[i]; x.globalCompositeOperation = 'multiply';
-      x.drawImage(art, -art.width * sc / 2, -art.height * sc / 2, art.width * sc, art.height * sc);
-      x.restore();
-    });
+  // pages print only the paper; the stamps are separate layers on top (three/passport.js), so they can
+  // fade in and out without reprinting and re-uploading a whole page
+  const edu = [0, 1].map(k => page(x => paper(x, k ? 'R' : 'L', 1 + k, 2 + k, 'VISAS · ENTRIES')));
+  // [leaf, side] each page sits on: edu 0 is the back of leaf 0, edu 1 the front of leaf 1
+  const stamps = [];
+  EDU_SLOTS.forEach((slots, k) => slots.forEach(([sx, sy, rot], j) => {
+    const i = k * 3 + j;
+    if (i >= DATA.education.length) return;
+    stamps.push({ leaf: k ? 1 : 0, side: k ? 'R' : 'L', art: stampArt(DATA.education[i].stamp, i), x: sx * PX, y: sy * PY, rot, scale: 0.82,
+      ink: () => 0.97 * stamped[i] });
   }));
 
   // the flight pages stay blank: the boarding passes lie on them
   const flight = [0, 1, 2, 3].map(k => page(x => paper(x, k % 2 ? 'R' : 'L', 2 + k % 2, 4 + k, 'VISAS')));
 
-  const proj = [0, 1].map(k => page(x => {
-    paper(x, k ? 'R' : 'L', 3, 8 + k, 'TRAVEL RECORD · DEPARTURES');
-    [0, 1].forEach(j => {
-      const i = k * 2 + j, p = DATA.projects[i];
-      if (!p) return;
-      x.save(); x.translate(PX * (j ? 0.6 : 0.4), PY * (j ? 0.66 : 0.3)); x.rotate(j ? 0.09 : -0.07);
-      x.globalAlpha = 0.95 * (0.18 + 0.82 * projInk[i]); x.globalCompositeOperation = 'multiply';
-      x.drawImage(departureArt(p, i), -210, -150);
-      x.restore();
-    });
-  }));
+  const proj = [0, 1].map(k => page(x => paper(x, k ? 'R' : 'L', 3, 8 + k, 'TRAVEL RECORD · DEPARTURES')));
+  // proj 0 is the back of leaf 3, proj 1 the front of leaf 4
+  DATA.projects.forEach((p, i) => {
+    const k = i >> 1, j = i & 1;
+    if (k > 1) return;
+    stamps.push({ leaf: k ? 4 : 3, side: k ? 'R' : 'L', art: departureArt(p, i), x: PX * (j ? 0.6 : 0.4), y: PY * (j ? 0.66 : 0.3), rot: j ? 0.09 : -0.07, scale: 1,
+      ink: () => 0.95 * (0.18 + 0.82 * projInk[i]) });
+  });
 
   const observations = page(x => {
     paper(x, 'L', 0, 10, 'OBSERVATIONS · ENDORSEMENTS');
@@ -73,7 +69,7 @@ export function buildPages(photo) {
 
   all.forEach(p => p.draw(p.x));
   return {
-    edu, proj, endFront, endBack,
+    edu, proj, endFront, endBack, stamps,
     // each turning leaf: [front = right-hand page, back = left-hand page once turned]
     leaves: [[data, edu[0]], [edu[1], flight[0]], [flight[1], flight[2]], [flight[3], proj[0]], [proj[1], observations]],
   };
