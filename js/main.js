@@ -1,7 +1,8 @@
 // Entry point: builds the page text, prints the passport, then runs the render loop.
 import { renderContent } from './content.js';
 import { lerp, clamp, isMobile } from './util.js';
-import { renderer, scene, camera, world, setSize, DPR_MIN } from './three/stage.js';
+import { Vector3 } from 'three';
+import { renderer, scene, camera, world, book, setSize, DPR_MIN } from './three/stage.js';
 import { buildPages, flushPages } from './three/pages.js';
 import { buildPassport, UVU } from './three/passport.js';
 import { poseAt, setView, LAST } from './choreo.js';
@@ -28,6 +29,37 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
+/* ---------------- the landing pose, before anything loads ----------------
+   The passport is placed in its landing pose straight away, so the loader can trace its outline
+   exactly where it will appear (window.coverOutline, used by js/loader.js). */
+{
+  const P = poseAt(0);
+  world.position.set(P.x, P.y, P.lift);
+  world.rotation.set(P.tilt + P.rx, P.ry, P.rz);
+  book.position.x = -0.445;   // closed: the cover is centred
+}
+const COVER_W = 0.89, COVER_H = 0.89 * 2888 / 2048, COVER_Z = 0.054, COVER_R = 0.035;
+// the cover's edge in the book frame (y up, binding at x = 0, rounded on the open side), clockwise from the spine top
+const outlineLocal = (() => {
+  const pts = [], h = COVER_H / 2, W = COVER_W, R = COVER_R, N = 48;
+  const line = (x0, y0, x1, y1, n = N) => { for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
+  const arc = (cx, cy, a0, a1) => { for (let i = 0; i < 8; i++) { const a = a0 + (a1 - a0) * i / 8; pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); } };
+  line(0, h, W - R, h);
+  arc(W - R, h - R, Math.PI / 2, 0);
+  line(W, h - R, W, -h + R, 64);
+  arc(W - R, -h + R, 0, -Math.PI / 2);
+  line(W - R, -h, 0, -h);
+  line(0, -h, 0, h, 64);
+  return pts;
+})();
+const v3 = new Vector3();
+window.coverOutline = () => {
+  world.updateMatrixWorld(true);
+  return outlineLocal.map(([px, py]) => {
+    v3.set(px, py, COVER_Z); book.localToWorld(v3).project(camera);
+    return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * innerHeight];
+  });
+};
 /* ---------------- print and build ---------------- */
 loader.progress(0.15);
 const fonts = ['700 30px "Space Grotesk"', '500 30px "Space Grotesk"', '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"', '500 40px "Caveat"'];

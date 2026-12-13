@@ -42,12 +42,8 @@
   </button>
 
   <div class="loader" id="loader" role="status" aria-live="polite" aria-label="Loading">
-    <div id="ld-panel">
-      <div id="ld-name" aria-label="Abdelkader Ammar"></div>
-      <span class="ld-hud ld-tl">gadou8.me · <b>secure access</b></span>
-      <span class="ld-hud ld-bl" id="ld-hint">Cracking</span>
-      <span class="ld-hud ld-br" id="ld-pct">000%</span>
-    </div>
+    <div id="ld-bg"><span id="ld-err"></span></div>
+    <canvas id="ld-line" aria-hidden="true"></canvas>
   </div>
   <script src="js/loader.js"></script>
 

@@ -1,28 +1,5 @@
-/* Loader: decrypt and drop (js/loader.js). The name cracks letter by letter, then the letters and the
-   black panel fall away onto the passport. */
-.loader { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }
-#ld-panel {
-  position: absolute; inset: 0; pointer-events: auto; display: grid; place-items: center;
-  background: radial-gradient(70% 70% at 50% 50%, #15171c 0%, var(--bg) 75%);
-}
-
-#ld-name {
-  position: relative; z-index: 1; display: flex; flex-wrap: wrap; justify-content: center;
-  font: 600 clamp(20px, 5.4vw, 64px) var(--mono); letter-spacing: .06em; color: #52525b;
-}
-#ld-name span { display: inline-block; min-width: .62em; text-align: center; will-change: transform; }
-#ld-name span.done { color: var(--fg); }
-#ld-name span.busy { color: var(--lime); text-shadow: 0 0 14px rgba(198, 255, 0, .6); }
-
-/* the HUD */
-#ld-panel > .ld-hud { position: absolute; font: 500 11px var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
-#ld-panel b { color: var(--lime); font-weight: 500; }
-.ld-tl { left: 28px; top: 26px; }
-.ld-bl { left: 28px; bottom: 26px; }
-.ld-br { right: 28px; bottom: 26px; color: var(--fg) !important; }
-.loader.err .ld-bl { color: #ff6b6b; white-space: normal; max-width: 70vw; }
-
-@media (max-width: 820px) {
-  .ld-tl, .ld-bl { left: 16px; } .ld-br { right: 16px; }
-  .ld-bl { bottom: calc(20px + env(safe-area-inset-bottom)); } .ld-br { bottom: calc(20px + env(safe-area-inset-bottom)); }
-}
+/* Loader (js/loader.js): a gold line traces the passport's outline, then the passport is inside it. */
+.loader { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+#ld-bg { position: absolute; inset: 0; pointer-events: auto; background: radial-gradient(110% 80% at 34% 45%, #1c1e24 0%, #101115 45%, var(--bg) 75%); }
+#ld-line { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ld-err { position: absolute; left: 0; right: 0; bottom: 28px; text-align: center; font: 500 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: #ff6b6b; }
