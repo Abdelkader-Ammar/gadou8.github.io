@@ -1,6 +1,6 @@
 """Builds the cover textures, Norway-style: navy pebbled leather with polished silver foil.
 
-  silver foil PASSPORT near the top and the ICAO chip symbol at the bottom
+  silver foil GADOU8 near the top and the ICAO chip symbol at the bottom
   blind deboss a guilloché rosette pressed into the middle of the leather, no ink: it only shows in the light
   leather     a pebbled grain (Voronoi cells with creases between them, plus soft wrinkles),
               the same grain on the front and the back so the whole booklet matches
@@ -60,8 +60,8 @@ def save_normal(n, name):
 # ------------------------------------------------------------------ gold foil: title + chip
 foil = Image.new('L', (W * S, H * S), 0)
 d = ImageDraw.Draw(foil)
-f = font('Cinzel.ttf', 220 * S, 'Bold')
-text, track = 'PASSPORT', 40 * S
+f = font('Cinzel.ttf', 250 * S, 'Bold')
+text, track = 'GADOU8', 46 * S
 widths = [d.textlength(c, font=f) for c in text]
 x = CX * S - (sum(widths) + track * (len(text) - 1)) / 2
 for c, w in zip(text, widths):

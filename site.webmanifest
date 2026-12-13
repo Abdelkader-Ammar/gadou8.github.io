@@ -1,0 +1,14 @@
+{
+  "name": "Abdelkader Ammar",
+  "short_name": "GADOU8",
+  "description": "Abdelkader Ammar, cybersecurity engineering student at INSAT Tunis. A portfolio you read like a passport.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0b0c0f",
+  "theme_color": "#0b0c0f",
+  "icons": [
+    { "src": "assets/img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

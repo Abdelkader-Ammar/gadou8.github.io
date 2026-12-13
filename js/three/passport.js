@@ -136,7 +136,7 @@ export async function buildPassport(pages) {
       }`);
   };
   const silver = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#eef1f6'), metalness: 1, roughness: 0.16, envMap: STUDIO, envMapIntensity: 2.2,
+    color: new THREE.Color('#f3f5f9'), metalness: 1, roughness: 0.1, envMap: STUDIO, envMapIntensity: 2.9,
     emissive: new THREE.Color('#5a606b'), emissiveIntensity: 0.3,   // never reads as black in a dark corner of the studio
     alphaMap: foil, alphaTest: 0.45, normalMap: normal, normalScale: new THREE.Vector2(0.4, -0.4),
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -144,6 +144,17 @@ export async function buildPassport(pages) {
   const plain = new THREE.MeshStandardMaterial({
     color: new THREE.Color('#1c2a40'), normalMap: backNormal, normalScale: new THREE.Vector2(1, -1), roughness: 0.78,
   });
+
+  // the silver stays plain until the UV lamp shines on it: then the letters and the chip light up violet
+  silver.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, UVU);
+    sh.fragmentShader = 'uniform vec2 uLamp;\nuniform float uUvR;\nuniform float uUvOn;\n' +
+      sh.fragmentShader.replace('#include <opaque_fragment>', `{
+        float k = (1.0 - smoothstep(uUvR * 0.1, uUvR, distance(gl_FragCoord.xy, uLamp))) * uUvOn;
+        outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.9, 0.7, 1.5) + vec3(0.62, 0.42, 1.25), k);   // lit violet-white by the lamp
+      }
+      #include <opaque_fragment>`);
+  };
 
   book.add(shadowy(new THREE.Mesh(geo.Back, plain)));
   const spine = shadowy(new THREE.Mesh(geo.Spine || geo.Cylinder, plain)); book.add(spine);
@@ -260,5 +271,5 @@ export async function buildPassport(pages) {
     return { open, inked };
   }
 
-  return { update };
+  return { update, foil: silver };
 }

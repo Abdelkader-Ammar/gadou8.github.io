@@ -8,7 +8,8 @@ const { gsap } = window;
 const bg = document.getElementById('uv'), bx = bg.getContext('2d');
 const lampEl = document.getElementById('lamp');
 const btn = document.getElementById('uvbtn'), stateEl = document.getElementById('uvstate');
-const WORDS = ['GADOU8', 'IDENTITY', 'EDUCATION', 'EXPERIENCE', 'EXPERIENCE', 'PROJECTS', 'NEXT STOP'];
+// the chapter words along the bottom; the landing page has none, the cover says GADOU8
+const WORDS = ['', 'IDENTITY', 'EDUCATION', 'EXPERIENCE', 'EXPERIENCE', 'PROJECTS', 'NEXT STOP'];
 const LR = 300;                                   // lamp radius on the background, px
 const S = 1;     // full resolution: at half, the 1 px lines looked stepped
 const spot = canvas(LR * 2, LR * 2), sx = spot.getContext('2d');
@@ -64,6 +65,10 @@ export function setUV(on) {
   } else gsap.to(uv, { level: 0, duration: 0.3, ease: 'power2.in' });
 }
 btn.addEventListener('click', () => setUV(!uv.on));
+// the lamp is on by default on desktop: it flickers on once the loader has gone (phones have no UV)
+addEventListener('loader-out', () => {
+  if (getComputedStyle(btn).display !== 'none') setTimeout(() => { if (!uv.on) setUV(true); }, 900);
+}, { once: true });
 addEventListener('resize', () => { if (uv.on && getComputedStyle(btn).display === 'none') setUV(false); });
 addEventListener('keydown', e => { if ((e.key === 'u' || e.key === 'U') && !e.metaKey && !e.ctrlKey && !e.altKey) setUV(!uv.on); });
 
@@ -127,8 +132,8 @@ export function drawUV(k) {
   bx.clearRect(bx0, by0, BEND * 2, BEND * 2);
   bx.globalAlpha = 0.07 * fade; bx.drawImage(A, ox, oy);
   if (B) { bx.globalAlpha = 0.07 * (1 - fade); bx.drawImage(B, ox, oy); }
-  bx.globalAlpha = 0.17 * fade; bx.drawImage(getWord(cur), ox * 0.5, oy * 0.5);
-  if (B) { bx.globalAlpha = 0.17 * (1 - fade); bx.drawImage(getWord(prev), ox * 0.5, oy * 0.5); }
+  if (WORDS[cur]) { bx.globalAlpha = 0.17 * fade; bx.drawImage(getWord(cur), ox * 0.5, oy * 0.5); }
+  if (B && WORDS[prev]) { bx.globalAlpha = 0.17 * (1 - fade); bx.drawImage(getWord(prev), ox * 0.5, oy * 0.5); }
   bx.globalAlpha = 1; bx.lineWidth = 1; bx.strokeStyle = 'rgba(160,140,255,.08)';
   bx.save(); bx.beginPath(); bx.rect(bx0, by0, BEND * 2, BEND * 2); bx.clip();
   waves(bx, bx0, by0, bx0 + BEND * 2, by0 + BEND * 2, 0, 0, true);
