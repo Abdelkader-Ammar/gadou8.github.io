@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path d="M9 15H39A4.2 4.2 0 0 0 47.4 15H55A5 5 0 0 1 60 20V44A5 5 0 0 1 55 49H47.4A4.2 4.2 0 0 0 39 49H9A5 5 0 0 1 4 44V20A5 5 0 0 1 9 15Z"
-        fill="#c6ff00" stroke="#0b0c0f" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M43.2 22v3.4M43.2 30.3v3.4M43.2 38.6v3.4" stroke="#0b0c0f" stroke-width="1.8" stroke-linecap="round"/>
-  <g stroke="#0b0c0f" stroke-width="1.5"><path d="M10 25v14"/><path d="M12.6 25v14"/><path d="M14.4 25v14"/><path d="M17.4 25v14"/><path d="M19.6 25v14"/><path d="M22.8 25v14"/><path d="M24.6 25v14"/><path d="M27.4 25v14"/><path d="M30.2 25v14"/><path d="M32.4 25v14"/><path d="M35 25v14"/></g>
-  <path d="M49 25h6M49 30h4M49 39h6" stroke="#0b0c0f" stroke-width="2" stroke-linecap="round"/>
+  <g transform="rotate(-14 32 32)">
+    <rect x="5" y="18" width="54" height="28" rx="4.5" fill="#c6ff00" stroke="#0b0c0f" stroke-width="1.6"/>
+    <path d="M43 21.5v21" stroke="#0b0c0f" stroke-width="1.8" stroke-dasharray="2.6 2.4"/>
+    <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" fill="#0b0c0f" transform="translate(12.5 20) scale(1) rotate(90 12 12)"/>
+  </g>
 </svg>

@@ -1,4 +1,4 @@
-// Loader: the progress bar is the passport's outline. One thin gold line traces the edge of the cover,
+// Loader: the progress bar is the passport's outline. One thin silver line traces the edge of the cover,
 // at the exact place and angle the 3D passport will sit, as the site loads. When it closes, the screen
 // fades and the real passport is inside the line; then the line fades too.
 // main.js reports progress through window.loader and gives the outline through window.coverOutline().
@@ -28,11 +28,11 @@
     // the whole shape, barely there
     x.globalAlpha = alpha * 0.14; x.strokeStyle = '#f4f4f5'; x.lineWidth = 1;
     x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); x.stroke();
-    // the read part, in gold
+    // the traced part, in silver
     const n = Math.max(1, Math.floor(p * pts.length));
-    x.globalAlpha = alpha; x.strokeStyle = '#e3bd6d'; x.lineWidth = 1.6;
+    x.globalAlpha = alpha; x.strokeStyle = '#dfe4ec'; x.lineWidth = 1.6;
     x.beginPath(); for (let i = 0; i <= Math.min(n, pts.length); i++) { const [a, b] = pts[i % pts.length]; i ? x.lineTo(a, b) : x.moveTo(a, b); } x.stroke();
-    if (p < 1) { const [a, b] = pts[Math.min(n, pts.length - 1)]; x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(a, b, 2.2, 0, 7); x.fill(); }
+    if (p < 1) { const [a, b] = pts[Math.min(n, pts.length - 1)]; x.fillStyle = '#ffffff'; x.beginPath(); x.arc(a, b, 2.2, 0, 7); x.fill(); }
     // the percentage, small, in the middle of the cover
     if (pct) {
       const cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cy = pts.reduce((s, q) => s + q[1], 0) / pts.length;

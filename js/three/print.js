@@ -29,7 +29,7 @@ function guilloche(tint, seed, dark) {
   return c;
 }
 const G_PAGE = [guilloche('rgba(60,130,115,.2)', 3), guilloche('rgba(120,90,165,.18)', 7), guilloche('rgba(175,115,50,.17)', 11), guilloche('rgba(55,105,175,.18)', 19)];
-const G_END = guilloche('rgba(212,176,90,.085)', 23, true);
+const G_END = guilloche('rgba(205,214,228,.085)', 23, true);
 
 // side 'R' = right-hand page (binding on the canvas left), 'L' = left-hand page (binding on the right)
 const clipPage = (x, side, rad) => {
@@ -79,7 +79,7 @@ export function endpaper(x, side, lines) {
   x.clearRect(0, 0, PX, PY);
   x.save(); clipPage(x, side, 40);
   x.fillStyle = '#141821'; x.fillRect(0, 0, PX, PY); x.drawImage(G_END, 0, 0);
-  x.fillStyle = 'rgba(232,204,150,.85)'; x.textAlign = 'center'; x.font = '500 22px "IBM Plex Mono"';
+  x.fillStyle = 'rgba(222,228,238,.85)'; x.textAlign = 'center'; x.font = '500 22px "IBM Plex Mono"';
   lines.forEach((t, i) => x.fillText(t, PX / 2, PY * 0.82 + i * 36));
   x.restore(); x.textAlign = 'left';
 }

@@ -55,5 +55,14 @@ export function renderContent() {
     email && `<a class="btn lime" href="mailto:${esc(email)}">Email me</a>`,
     github && `<a class="btn${email ? '' : ' lime'}" href="${esc(github)}" target="_blank" rel="noopener">GitHub</a>`,
     cv && `<a class="btn" href="${esc(cv)}" download>Download CV</a>`,
-  ].filter(Boolean).join('');
+  ].filter(Boolean).join('') + (email ? `<p class="mail">${esc(email)}</p>` : '');
+
+  // mailto only works when a mail app is set up, so the button also copies the address and says so
+  const mailBtn = document.querySelector('#contact-btns a[href^="mailto:"]');
+  if (mailBtn) mailBtn.addEventListener('click', () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(email).catch(() => {});
+    mailBtn.textContent = 'Copied · ' + email;
+    clearTimeout(mailBtn._t);
+    mailBtn._t = setTimeout(() => { mailBtn.textContent = 'Email me'; }, 2600);
+  });
 }

@@ -7,3 +7,5 @@ __pycache__/
 Thumbs.db
 # design comparison page, not part of the site
 lab/
+# notes for Claude Code: kept locally, never committed
+CLAUDE.md

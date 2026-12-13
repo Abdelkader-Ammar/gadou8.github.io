@@ -10,6 +10,7 @@
 .uvbtn .tube { width: 36px; height: 10px; border: 1px solid #52525b; border-radius: 6px; position: relative; overflow: hidden; }
 .uvbtn .tube i { position: absolute; inset: 1px; border-radius: 4px; background: #221d33; transition: background .2s; }
 .uvbtn .state { opacity: .7; }
+.uvbtn kbd { font: 500 10px var(--mono); border: 1px solid #3f3f46; border-radius: 4px; padding: 1px 5px; color: var(--dim); }
 .uvbtn.on { color: #dcd0ff; border-color: rgba(165, 135, 255, .75); box-shadow: 0 0 26px rgba(140, 110, 255, .45), inset 0 0 12px rgba(140, 110, 255, .2); }
 .uvbtn.on .tube i { background: #c3b0ff; box-shadow: 0 0 14px #9b7bff; animation: tube-flicker .75s steps(1) 1; }
 @keyframes tube-flicker { 0% { opacity: .15 } 12% { opacity: 1 } 20% { opacity: .1 } 32% { opacity: .9 } 40% { opacity: .2 } 58% { opacity: 1 } }

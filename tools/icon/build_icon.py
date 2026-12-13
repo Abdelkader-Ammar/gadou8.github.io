@@ -1,4 +1,4 @@
-"""Site icon: a lime boarding pass (the passes tucked in the passport) on a transparent background.
+"""Site icon: a plain lime ticket with a plane, on a transparent background.
 
 Writes assets/img/favicon.svg. The 180 px assets/img/apple-touch-icon.png is a screenshot of it
 (open the SVG at 180 x 180 in a browser), so no extra Python packages are needed.
@@ -8,14 +8,14 @@ import os
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'assets', 'img')
 
-# a lime boarding pass: tear notches, a barcode on the main part, a dark outline so it holds on light tabs too
-bars = ''.join(f'<path d="M{x} 25v14"/>' for x in (10, 12.6, 14.4, 17.4, 19.6, 22.8, 24.6, 27.4, 30.2, 32.4, 35))
+# a plain lime ticket, tilted: a perforation line and a small plane, nothing else
+PLANE = 'M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z'
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path d="M9 15H39A4.2 4.2 0 0 0 47.4 15H55A5 5 0 0 1 60 20V44A5 5 0 0 1 55 49H47.4A4.2 4.2 0 0 0 39 49H9A5 5 0 0 1 4 44V20A5 5 0 0 1 9 15Z"
-        fill="#c6ff00" stroke="#0b0c0f" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M43.2 22v3.4M43.2 30.3v3.4M43.2 38.6v3.4" stroke="#0b0c0f" stroke-width="1.8" stroke-linecap="round"/>
-  <g stroke="#0b0c0f" stroke-width="1.5">{bars}</g>
-  <path d="M49 25h6M49 30h4M49 39h6" stroke="#0b0c0f" stroke-width="2" stroke-linecap="round"/>
+  <g transform="rotate(-14 32 32)">
+    <rect x="5" y="18" width="54" height="28" rx="4.5" fill="#c6ff00" stroke="#0b0c0f" stroke-width="1.6"/>
+    <path d="M43 21.5v21" stroke="#0b0c0f" stroke-width="1.8" stroke-dasharray="2.6 2.4"/>
+    <path d="{PLANE}" fill="#0b0c0f" transform="translate(12.5 20) scale(1) rotate(90 12 12)"/>
+  </g>
 </svg>
 '''
 with open(os.path.join(OUT, 'favicon.svg'), 'w', encoding='utf8') as fh:

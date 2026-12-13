@@ -105,13 +105,14 @@ export async function buildPassport(pages) {
   const dir = isMobile() ? 'assets/textures/sm/' : 'assets/textures/';
   const loader = new THREE.TextureLoader();
   const tex = (file, srgb) => new Promise((ok, fail) => loader.load(dir + file, t => {
-    t.flipY = false; t.anisotropy = ANISO;
+    t.flipY = false; t.anisotropy = Math.min(8, maxAniso);
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     ok(t);
   }, undefined, () => fail(new Error(file + ' failed to load'))));
-  const [gltf, color, normal, orm, backNormal, foil] = await Promise.all([
+  const [gltf, color, normal, orm, backNormal, foil, coverUv] = await Promise.all([
     new GLTFLoader().loadAsync('assets/models/passport.glb'),
     tex('cover_color.jpg', true), tex('cover_normal.jpg'), tex('cover_orm.jpg'), tex('cover_back_normal.jpg'), tex('cover_foil.png'),
+    new Promise(ok => loader.load('assets/textures/cover_uv.jpg', t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, () => ok(null))),
   ]);
 
   // the GLB is Y-up; bring the meshes back to Blender's Z-up frame, binding at x = 0
@@ -119,13 +120,24 @@ export async function buildPassport(pages) {
   const geo = {};
   gltf.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.translate(CW / 2, 0, 0); geo[o.name] = g; } });
 
-  /* covers: navy pebbled leather, with the gold foil as its own polished layer */
+  /* covers: navy pebbled leather, with the silver foil as its own polished layer */
   const leather = new THREE.MeshStandardMaterial({
     map: color, normalMap: normal, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, roughness: 1, metalness: 0,
   });
-  const gold = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#ffe394'), metalness: 1, roughness: 0.2, envMap: STUDIO, envMapIntensity: 2.1,
-    emissive: new THREE.Color('#6b4a12'), emissiveIntensity: 0.35,
+  // under the UV lamp the cover's rosette and a ring of microtext fluoresce, like the print inside (desktop only)
+  if (coverUv) leather.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, UVU, { uCoverUv: { value: coverUv } });
+    sh.fragmentShader = 'uniform vec2 uLamp;\nuniform float uUvR;\nuniform float uUvOn;\nuniform sampler2D uCoverUv;\n' +
+      sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {
+        float k = (1.0 - smoothstep(uUvR * 0.15, uUvR, distance(gl_FragCoord.xy, uLamp))) * uUvOn;
+        diffuseColor.rgb *= 1.0 - 0.55 * k;                                          // the leather darkens a little
+        totalEmissiveRadiance += texture2D(uCoverUv, vMapUv).rgb * k * 2.4 + vec3(0.03, 0.015, 0.08) * k;
+      }`);
+  };
+  const silver = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#eef1f6'), metalness: 1, roughness: 0.16, envMap: STUDIO, envMapIntensity: 2.2,
+    emissive: new THREE.Color('#5a606b'), emissiveIntensity: 0.3,   // never reads as black in a dark corner of the studio
     alphaMap: foil, alphaTest: 0.45, normalMap: normal, normalScale: new THREE.Vector2(0.4, -0.4),
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
@@ -137,7 +149,7 @@ export async function buildPassport(pages) {
   const spine = shadowy(new THREE.Mesh(geo.Spine || geo.Cylinder, plain)); book.add(spine);
   const coverPivot = new THREE.Group(); coverPivot.position.set(0, 0, TOT / 2); book.add(coverPivot);
   geo.Front.translate(0, 0, -TOT / 2);
-  coverPivot.add(shadowy(new THREE.Mesh(geo.Front, leather)), new THREE.Mesh(outerFace(geo.Front), gold));
+  coverPivot.add(shadowy(new THREE.Mesh(geo.Front, leather)), new THREE.Mesh(outerFace(geo.Front), silver));
 
   /* endpapers glued inside the covers */
   const endF = receives(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), pageMat(texOf(pages.endFront), THREE.FrontSide)));

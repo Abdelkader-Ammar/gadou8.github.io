@@ -6,12 +6,14 @@
 .turn { height: 85vh; }
 
 /* cover */
-.hero { height: 100vh; height: 100svh; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6vh; }
-.cue { text-align: center; }
-.cue::after { display: none; }
-.cue i { display: block; width: 1px; height: 56px; margin: 12px auto 0; background: linear-gradient(var(--fg), transparent); }
+.hero { height: 100vh; height: 100svh; position: relative; }
+.hero .cue { position: absolute; right: var(--gut); bottom: 5vh; display: flex; align-items: center; gap: 8px;
+  font: 500 11px var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--mute); }
+.cue i { font-style: normal; letter-spacing: 0; animation: cue-nudge 2.4s ease-in-out infinite; }
+@keyframes cue-nudge { 0%, 60%, 100% { transform: translateY(0); } 75% { transform: translateY(4px); } }
 .cue .touch { display: none; }
 @media (hover: none) { .cue .mouse { display: none; } .cue .touch { display: inline; } }
+@media (prefers-reduced-motion: reduce) { .cue i { animation: none; } }
 
 /* 01 holder, 05 observations */
 .chapter { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
@@ -57,6 +59,7 @@
 }
 .btn:hover { border-color: var(--fg); }
 .btn.lime { background: var(--lime); color: var(--bg); border-color: var(--lime); }
+.mail { flex-basis: 100%; margin-top: 4px; font: 500 12px var(--mono); letter-spacing: .04em; color: var(--mute); user-select: all; }
 
 /* phones only (css/mobile.css) */
 .scrim { display: none; }

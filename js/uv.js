@@ -10,7 +10,7 @@ const lampEl = document.getElementById('lamp');
 const btn = document.getElementById('uvbtn'), stateEl = document.getElementById('uvstate');
 const WORDS = ['GADOU8', 'IDENTITY', 'EDUCATION', 'EXPERIENCE', 'EXPERIENCE', 'PROJECTS', 'NEXT STOP'];
 const LR = 300;                                   // lamp radius on the background, px
-const S = 0.5;   // the print is faint: half resolution looks the same and costs a quarter
+const S = 1;     // full resolution: at half, the 1 px lines looked stepped
 const spot = canvas(LR * 2, LR * 2), sx = spot.getContext('2d');
 
 export const uv = { on: false, level: 0 };        // level: brightness, flickers on the way up
@@ -18,7 +18,7 @@ export const lamp = { x: innerWidth * 0.62, y: innerHeight * 0.4, tx: innerWidth
 
 let patterns = [], cur = 0, prev = 0, fade = 1, lastSig = '';
 
-/* ---------------- the print for chapter k: a guilloché rosette, microtext rings and the chapter word ---------------- */
+/* ---------------- the print for chapter k: a guilloché rosette (the chapter word is its own, clearer layer) ---------------- */
 function pattern(k) {
   const W = innerWidth, H = innerHeight, c = canvas(W, H), x = c.getContext('2d');
   const cx = W * (0.5 + (SIDES[k] || 0) * 0.26), cy = H * 0.5, R0 = Math.min(W, H) * 0.16;
@@ -33,23 +33,22 @@ function pattern(k) {
     }
     x.stroke();
   }
-  x.fillStyle = 'rgba(179,156,255,.8)'; x.font = '500 11px "IBM Plex Mono"'; x.textAlign = 'center';
-  [R0 * 0.55, R0 * 0.75, R0 + 80 * 3.4 + 70].forEach((rad, q) => {
-    const txt = 'ABDELKADER AMMAR · GADOU8.ME · '.repeat(20), n = Math.floor(rad * Math.PI * 2 / 8);
-    for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2 + q;
-      x.save(); x.translate(cx + rad * Math.cos(a), cy + rad * Math.sin(a)); x.rotate(a + Math.PI / 2); x.fillText(txt[i % txt.length], 0, 0); x.restore();
-    }
-  });
-  x.font = `700 ${Math.round(W * 0.15)}px "Space Grotesk"`; x.lineWidth = 2;
-  x.strokeStyle = 'rgba(198,255,0,.75)'; x.strokeText(WORDS[k], W / 2, H * 0.9);
   return c;
 }
 const getPattern = k => (patterns[k] ??= pattern(k));
+// the chapter word, big along the bottom, drawn once per chapter and shown brighter than the print
+let words = [];
+function word(k) {
+  const W = innerWidth, H = innerHeight, c = canvas(W, H), x = c.getContext('2d');
+  x.font = `700 ${Math.round(W * 0.15)}px "Space Grotesk"`; x.textAlign = 'center'; x.lineWidth = 1.6;
+  x.strokeStyle = 'rgba(198,255,0,.9)'; x.strokeText(WORDS[k], W / 2, H * 0.9);
+  return c;
+}
+const getWord = k => (words[k] ??= word(k));
 
 export function resizeUV() {
   bg.width = Math.round(innerWidth * S); bg.height = Math.round(innerHeight * S);
-  patterns = []; waveCache = null; lastSig = '';
+  patterns = []; words = []; waveCache = null; lastSig = '';
 }
 
 /* ---------------- the switch ---------------- */
@@ -128,6 +127,8 @@ export function drawUV(k) {
   bx.clearRect(bx0, by0, BEND * 2, BEND * 2);
   bx.globalAlpha = 0.07 * fade; bx.drawImage(A, ox, oy);
   if (B) { bx.globalAlpha = 0.07 * (1 - fade); bx.drawImage(B, ox, oy); }
+  bx.globalAlpha = 0.17 * fade; bx.drawImage(getWord(cur), ox * 0.5, oy * 0.5);
+  if (B) { bx.globalAlpha = 0.17 * (1 - fade); bx.drawImage(getWord(prev), ox * 0.5, oy * 0.5); }
   bx.globalAlpha = 1; bx.lineWidth = 1; bx.strokeStyle = 'rgba(160,140,255,.08)';
   bx.save(); bx.beginPath(); bx.rect(bx0, by0, BEND * 2, BEND * 2); bx.clip();
   waves(bx, bx0, by0, bx0 + BEND * 2, by0 + BEND * 2, 0, 0, true);

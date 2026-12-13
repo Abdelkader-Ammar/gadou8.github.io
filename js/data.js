@@ -8,8 +8,8 @@ export const DATA = {
 
   links: {
     github: 'https://github.com/Abdelkader-Ammar',
-    email: '',   // TODO: the address to show on the site
-    cv: '',      // TODO: e.g. 'assets/cv.pdf'
+    email: 'abdelkaderammar220@gmail.com',
+    cv: 'assets/docs/Abdelkader_Ammar_CV.pdf',
   },
 
   // stamp.shape: circle | rect | oval; stamp.ink picks one of the four ink colours
