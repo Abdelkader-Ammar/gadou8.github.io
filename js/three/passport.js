@@ -271,5 +271,5 @@ export async function buildPassport(pages) {
     return { open, inked };
   }
 
-  return { update, foil: silver };
+  return { update };
 }

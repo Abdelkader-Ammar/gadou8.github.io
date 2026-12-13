@@ -17,7 +17,7 @@ const spot = canvas(LR * 2, LR * 2), sx = spot.getContext('2d');
 export const uv = { on: false, level: 0 };        // level: brightness, flickers on the way up
 export const lamp = { x: innerWidth * 0.62, y: innerHeight * 0.4, tx: innerWidth * 0.62, ty: innerHeight * 0.4, seen: false };
 
-let patterns = [], cur = 0, prev = 0, fade = 1, lastSig = '';
+let patterns = [], cur = 0, prev = 0, fade = 1, lastSig = '', lastPaint = 0;
 
 /* ---------------- the print for chapter k: a guilloché rosette (the chapter word is its own, clearer layer) ---------------- */
 function pattern(k) {
@@ -84,9 +84,9 @@ let waveCache = null;
 
 function waves(ctx, x0, y0, x1, y1, ox, oy, bendIt) {
   ctx.beginPath();
-  const i0 = Math.floor(x0 / 14) * 14;
+  const i0 = Math.floor(x0 / 18) * 18;
   for (let j = Math.floor(y0 / 20) * 20 - 20; j < y1 + 20; j += 20) {
-    for (let i = i0; i <= x1 + 14; i += 14) {
+    for (let i = i0; i <= x1 + 18; i += 18) {
       let yy = j + 7 * Math.sin(i * 0.011 + j * 0.03);
       if (bendIt) {
         const dx = i - lamp.x, dy = j - lamp.y, d2 = dx * dx + dy * dy;
@@ -116,11 +116,16 @@ export function drawUV(k) {
   }
   const follow = uv.on && lamp.seen ? 1 : 0.2;   // as a cursor it must not lag
   lamp.x = lerp(lamp.x, lamp.tx, follow); lamp.y = lerp(lamp.y, lamp.ty, follow);
-  const sig = `${Math.round(lamp.x)},${Math.round(lamp.y)},${cur},${fade.toFixed(2)},${bg.width},${uv.level.toFixed(3)}`;
+  lampEl.style.transform = `translate3d(${lamp.x}px, ${lamp.y}px, 0)`;   // the cursor itself: every frame
+  const scene = `${cur},${fade.toFixed(2)},${bg.width},${uv.level.toFixed(3)}`;
+  const sig = `${Math.round(lamp.x)},${Math.round(lamp.y)},${scene}`;
   if (sig === lastSig) return false;
-  lastSig = sig;
+  // when only the lamp moved, the print under it repaints at ~30 fps: half the work, and the glow
+  // trailing the cursor by a frame doesn't show
+  const now = performance.now();
+  if (lastSig.endsWith(scene) && now - lastPaint < 30) return false;
+  lastSig = sig; lastPaint = now;
 
-  lampEl.style.transform = `translate3d(${lamp.x}px, ${lamp.y}px, 0)`;
   bx.setTransform(S, 0, 0, S, 0, 0);   // draw in CSS pixels onto the half-size canvas
   const W = innerWidth, H = innerHeight, A = getPattern(cur), B = fade < 1 ? getPattern(prev) : null;
   const ox = (0.5 - lamp.x / W) * 60, oy = (0.5 - lamp.y / H) * 40;   // the print drifts against the lamp

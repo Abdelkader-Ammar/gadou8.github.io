@@ -83,13 +83,3 @@ export function texOf(p, back = false) {
   p.tex = t;
   return t;
 }
-
-// reprints are batched: at most one redraw per page per frame
-const dirty = new Set();
-export const reprint = p => dirty.add(p);
-export function flushPages() {
-  if (!dirty.size) return false;
-  dirty.forEach(p => { p.draw(p.x); p.tex.needsUpdate = true; });
-  dirty.clear();
-  return true;
-}
