@@ -1,6 +1,29 @@
-/* The UV lamp: a switch in the corner, and the lamp that becomes the cursor while it is on. */
+/* The corner controls (language, UV light), and the lamp that becomes the cursor while UV is on. */
+.hud { position: fixed; top: 22px; right: 24px; z-index: 25; display: flex; gap: 10px; }
+.hud kbd { font: 500 10px var(--mono); border: 1px solid #3f3f46; border-radius: 4px; padding: 1px 5px; color: var(--dim); }
+
+/* language: EN and FR as two airports on a route; the plane flies to the chosen one and turns to face the other */
+.langbtn {
+  display: flex; align-items: center; height: 36px; padding: 0 13px;
+  border: 1px solid #3f3f46; border-radius: 999px; background: rgba(11, 12, 15, .85);
+  font: 600 11px var(--mono); letter-spacing: .12em; cursor: pointer; transition: border-color .3s;
+}
+.langbtn:hover { border-color: var(--dim); }
+.langbtn kbd { margin-left: 10px; }
+.langbtn .code { color: var(--dim); transition: color .3s, text-shadow .3s; }
+.langbtn .code.on { color: var(--lime); text-shadow: 0 0 10px rgba(198, 255, 0, .5); }
+.langbtn .route { position: relative; width: 46px; height: 14px; margin: 0 7px; }
+.langbtn .route::before { content: ''; position: absolute; left: 0; right: 0; top: 7px; border-top: 1px dashed #52525b; }
+.langbtn .plane { position: absolute; left: 0; top: 0; width: 14px; height: 14px; color: var(--lime); }
+.langbtn .trail { position: absolute; left: 0; top: 7px; width: 0; height: 1px; background: var(--lime); box-shadow: 0 0 6px var(--lime); opacity: 0; }
+.langbtn.fr .plane { left: 32px; }
+.langbtn.back .plane { transform: scaleX(-1); }   /* nose toward the other airport */
+.langbtn.ready .plane { transition: left .8s cubic-bezier(.55, .05, .35, 1), transform .3s; }
+.langbtn.ready .trail { transition: left .8s cubic-bezier(.55, .05, .35, 1), width .8s cubic-bezier(.55, .05, .35, 1), opacity .5s .55s; }
+@media (hover: none) { .hud kbd { display: none; } }
+
+/* UV */
 .uvbtn {
-  position: fixed; top: 22px; right: 24px; z-index: 25;
   display: flex; gap: 10px; align-items: center; padding: 9px 15px 9px 11px;
   border: 1px solid #3f3f46; border-radius: 999px; background: rgba(11, 12, 15, .85);
   color: var(--mute); font: 500 11px var(--mono); letter-spacing: .14em; cursor: pointer;
@@ -10,7 +33,6 @@
 .uvbtn .tube { width: 36px; height: 10px; border: 1px solid #52525b; border-radius: 6px; position: relative; overflow: hidden; }
 .uvbtn .tube i { position: absolute; inset: 1px; border-radius: 4px; background: #221d33; transition: background .2s; }
 .uvbtn .state { opacity: .7; }
-.uvbtn kbd { font: 500 10px var(--mono); border: 1px solid #3f3f46; border-radius: 4px; padding: 1px 5px; color: var(--dim); }
 .uvbtn.on { color: #dcd0ff; border-color: rgba(165, 135, 255, .75); box-shadow: 0 0 26px rgba(140, 110, 255, .45), inset 0 0 12px rgba(140, 110, 255, .2); }
 .uvbtn.on .tube i { background: #c3b0ff; box-shadow: 0 0 14px #9b7bff; animation: tube-flicker .75s steps(1) 1; }
 @keyframes tube-flicker { 0% { opacity: .15 } 12% { opacity: 1 } 20% { opacity: .1 } 32% { opacity: .9 } 40% { opacity: .2 } 58% { opacity: 1 } }

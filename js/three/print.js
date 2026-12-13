@@ -1,5 +1,6 @@
 // Page printing: everything that ends up on the paper is drawn here on 2D canvases.
 import { DATA } from '../data.js';
+import { tr } from '../i18n.js';
 import { pad, rand, canvas } from '../util.js';
 import { PX, PY } from './dims.js';
 
@@ -70,7 +71,7 @@ function paperRaw(x, side, tint, folio, header) {
   x.fillStyle = 'rgba(40,50,60,.6)'; x.font = '500 20px "IBM Plex Mono"';
   if (header) { x.textAlign = side === 'R' ? 'left' : 'right'; x.fillText(header, side === 'R' ? 84 : PX - 84, 96); }
   x.textAlign = side === 'R' ? 'right' : 'left'; x.font = '500 24px "IBM Plex Mono"';
-  x.fillText(pad(folio), side === 'R' ? PX - 70 : 70, PY - 70);
+  if (folio) x.fillText(pad(folio), side === 'R' ? PX - 70 : 70, PY - 70);   // the data page has none: its MRZ runs there
   x.restore(); x.textAlign = 'left';
 }
 
@@ -87,7 +88,7 @@ export function endpaper(x, side, lines) {
 /* ---------------- the data page ---------------- */
 // printed landscape (the passport turns sideways to read it), with a clean photo and a real-format MRZ
 export function drawData(x, photo) {
-  paper(x, 'R', 0, 1, null);
+  paper(x, 'R', 0, 0, null);
   const P = DATA.person, LW = PY, LH = PX;
   x.save(); x.translate(0, PY); x.rotate(-Math.PI / 2);
   const F = (label, value, px, py, size = 32) => {
@@ -105,18 +106,33 @@ export function drawData(x, photo) {
 
   F('Type / Type', 'P', 460, 150, 30); F('Code / Code', 'TUN', 620, 150, 30); F('Passport No. / N°', P.no, 820, 150, 30);
   F('Surname / Nom', P.surname, 460, 252, 46); F('Given names / Prénoms', P.given, 460, 362, 46);
-  F('Nationality / Nationalité', P.nationality, 460, 472, 30); F('Place of study / Lieu', P.place, 820, 472, 30);
-  F('Field / Domaine', P.field, 460, 560, 30); F('Authority / Autorité', 'GADOU8.ME', 1080, 560, 30);
+  F('Nationality / Nationalité', tr(P.nationality), 460, 472, 30); F('Place of study / Lieu', P.place, 820, 472, 30);
+  F('Field / Domaine', tr(P.field), 460, 560, 30); F('Authority / Autorité', 'GADOU8.ME', 1080, 560, 30);
   x.fillStyle = '#5b6470'; x.font = '500 17px "IBM Plex Mono"'; x.fillText("Holder's signature / Signature", 80, 600);
   x.fillStyle = '#1f2f7a'; x.font = '500 72px "Caveat"'; x.fillText('A. Ammar', 96, 674);
 
   x.fillStyle = 'rgba(255,255,255,.4)'; x.fillRect(0, LH - 215, LW, 180);
   x.fillStyle = '#1a1c21'; x.font = '600 42px "IBM Plex Mono"';
-  const l1 = ('P<TUN' + P.surname + '<<' + P.given).padEnd(44, '<');
-  const l2 = 'AA20260001<4TUN<<CYBERSECURITY<<INSAT<TUNIS'.padEnd(44, '<');
+  const [l1, l2] = mrz(P);
   const cw = (LW - 160) / 44;
   [l1, l2].forEach((l, j) => [...l].forEach((ch, k) => x.fillText(ch, 80 + k * cw, LH - 138 + j * 72)));
   x.restore();
+}
+
+/* The machine-readable zone, in the real ICAO 9303 passport format (TD3, two lines of 44) with valid
+   check digits, so an MRZ reader accepts it. The birth date and sex are left blank on purpose. */
+const mrzChars = s => s.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Z0-9]+/g, '<');
+const mrzValue = c => (c === '<' ? 0 : c <= '9' ? +c : c.charCodeAt(0) - 55);
+const check = s => String([...s].reduce((a, c, i) => a + mrzValue(c) * [7, 3, 1][i % 3], 0) % 10);
+function mrz(P) {
+  const l1 = ('P<TUN' + mrzChars(P.surname) + '<<' + mrzChars(P.given)).padEnd(44, '<').slice(0, 44);
+  const doc = mrzChars(P.no).padEnd(9, '<').slice(0, 9);
+  const exp = P.expiry.slice(2).replace(/-/g, '');            // YYMMDD
+  const note = mrzChars(P.mrzNote).padEnd(14, '<').slice(0, 14);
+  const dob = '<<<<<<';
+  const docC = doc + check(doc), dobC = dob + '<', expC = exp + check(exp), noteC = note + check(note);
+  const l2 = docC + 'TUN' + dobC + '<' + expC + noteC + check(docC + dobC + expC + noteC);
+  return [l1, l2];
 }
 
 /* ---------------- stamps ---------------- */
@@ -183,7 +199,7 @@ export function departureArt(p, i) {
   x.strokeStyle = ink; x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 7;
   x.beginPath(); x.moveTo(30, 30); x.lineTo(390, 30); x.lineTo(390, 230); x.lineTo(210, 280); x.lineTo(30, 230); x.closePath(); x.stroke();
   x.font = '700 22px "Space Grotesk"'; x.fillText('DEPARTED · SHIPPED', 210, 66);
-  x.font = '700 84px "Space Grotesk"'; x.fillText(p.code, 210, 140);
+  fitFont(x, p.code, 700, 330, 84); x.fillText(p.code, 210, 140);
   x.font = '700 20px "IBM Plex Mono"'; x.fillText(`GADOU8 ✈ ${pad(i + 1)}`, 210, 206);
   wear(x, 420, 300, i * 31 + 5, 1200);
   departureCache.set(i, c);
@@ -194,8 +210,10 @@ export function departureArt(p, i) {
 export const TICKET_W = 1400, TICKET_H = 566;
 const NOTCHES = [[1060, 0], [1060, TICKET_H]];
 
-export function ticketArt(x, i) {
-  const W = TICKET_W, H = TICKET_H, c = canvas(W, H), g = c.getContext('2d');
+// drawn into the given canvas, so a language switch can reprint it in place
+export function ticketArt(x, i, c = canvas(TICKET_W, TICKET_H)) {
+  const W = TICKET_W, H = TICKET_H, g = c.getContext('2d'), K = DATA.print.ticket;
+  g.clearRect(0, 0, W, H);
   g.fillStyle = '#f2efe6'; g.beginPath(); g.roundRect(0, 0, W, H, 34); g.fill();
   g.globalCompositeOperation = 'destination-out';
   NOTCHES.forEach(([cx, cy]) => { g.beginPath(); g.arc(cx, cy, 22, 0, 7); g.fill(); });
@@ -206,9 +224,9 @@ export function ticketArt(x, i) {
   };
   g.fillStyle = '#141417'; g.font = '700 38px "Space Grotesk"'; g.fillText(x.company, 52, 78);
   g.fillStyle = '#6b6b73'; g.font = '500 18px "IBM Plex Mono"'; g.textAlign = 'right';
-  g.fillText(`BOARDING PASS · ${pad(i + 1)}/${pad(DATA.experience.length)}`, 1010, 74); g.textAlign = 'left';
+  g.fillText(`${tr(K.pass)} · ${pad(i + 1)}/${pad(DATA.experience.length)}`, 1010, 74); g.textAlign = 'left';
   g.fillStyle = '#141417'; g.font = '500 40px "Space Grotesk"';
-  let role = x.role; while (g.measureText(role).width > 950) role = role.slice(0, -2);
+  let role = tr(x.role); while (g.measureText(role).width > 950) role = role.slice(0, -2);
   g.fillText(role, 52, 140);
   // route: TUN ---✈--- CODE
   g.font = '700 118px "Space Grotesk"'; g.fillText('TUN', 52, 285);
@@ -217,15 +235,16 @@ export function ticketArt(x, i) {
   g.beginPath(); g.moveTo(330, 245); g.lineTo(1000 - tw - 30, 245); g.stroke(); g.setLineDash([]);
   g.save(); g.translate((330 + 1000 - tw - 30) / 2, 245); g.rotate(Math.PI / 2); g.fillStyle = '#141417'; g.scale(2.2, 2.2);
   g.fill(new Path2D('M9 4v-2l-8-5V-8.5a1.5 1.5 0 0 0-3 0V-3l-8 5v2l8-2.5V7l-2 1.5V10l3.5-1 3.5 1V8.5L1 7V1.5z')); g.restore();
-  L('Dates', x.dates, 52, 390);
-  g.fillStyle = '#6b6b73'; g.font = '500 17px "IBM Plex Mono"'; g.fillText('CLASS', 520, 390);
-  g.fillStyle = '#c6ff00'; g.beginPath(); g.roundRect(520, 405, 140, 50, 8); g.fill();
-  g.fillStyle = '#0c0c0f'; g.font = '700 30px "Space Grotesk"'; g.fillText('Intern', 537, 441);
-  L('Gate', 'Tunis', 760, 390);
+  L(tr(K.dates), tr(x.dates), 52, 390);
+  g.fillStyle = '#6b6b73'; g.font = '500 17px "IBM Plex Mono"'; g.fillText(tr(K.cls).toUpperCase(), 520, 390);
+  g.font = '700 30px "Space Grotesk"'; const cls = tr(K.intern), cw = g.measureText(cls).width + 34;
+  g.fillStyle = '#c6ff00'; g.beginPath(); g.roundRect(520, 405, cw, 50, 8); g.fill();
+  g.fillStyle = '#0c0c0f'; g.fillText(cls, 537, 441);
+  L(tr(K.gate), 'Tunis', 760, 390);
   // stub
   g.setLineDash([10, 10]); g.strokeStyle = 'rgba(20,20,23,.25)'; g.lineWidth = 3;
   g.beginPath(); g.moveTo(1060, 30); g.lineTo(1060, H - 30); g.stroke(); g.setLineDash([]);
-  L('Passenger', 'AMMAR / A.', 1100, 78, 32); L('Flight', 'AD-' + x.dates.slice(-2), 1100, 178, 32); L('Seat', x.code, 1100, 278, 32);
+  L(tr(K.passenger), 'AMMAR / A.', 1100, 78, 32); L(tr(K.flight), 'AD-' + tr(x.dates).slice(-2), 1100, 178, 32); L(tr(K.seat), x.code, 1100, 278, 32);
   const r = rand(i * 7 + 3); let bx = 1100; g.fillStyle = '#141417';
   while (bx < W - 50) { const w = 2 + Math.floor(r() * 5); g.fillRect(bx, 400, w, 120); bx += w + 2 + Math.floor(r() * 4); }
   return c;

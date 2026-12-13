@@ -6,7 +6,7 @@ import { DATA } from '../data.js';
 import { canvas, smooth, clamp, lerp, isMobile } from '../util.js';
 import { CW, CT, PT, PW, PH, TOT, NLEAF, EPS, STACK, SEG, PX, PY } from './dims.js';
 import { book, maxAniso, STUDIO } from './stage.js';
-import { texOf } from './pages.js';
+import { texOf, reprintPages } from './pages.js';
 import { ticketArt, ticketOutline, uvArt, TICKET_W, TICKET_H } from './print.js';
 
 /* ---------------- UV ink ---------------- */
@@ -204,16 +204,18 @@ export async function buildPassport(pages) {
   const TL = 1.56, TWD = TL * TICKET_H / TICKET_W;
   const ON = [[2, 0.44, 0.035], [3, 0.47, -0.05]];   // [leaf, centre distance from the binding, tilt]
   const outline = new THREE.CanvasTexture(ticketOutline());
+  const tickets = [];
   DATA.experience.slice(0, ON.length).forEach((flight, i) => {
-    const t = new THREE.CanvasTexture(ticketArt(flight, i)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
+    const t = new THREE.CanvasTexture(ticketArt(flight, i));
+    tickets.push({ t, flight, i }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
     const g = new THREE.PlaneGeometry(TL, TWD, 28, 40);   // fine across the page so it follows the curl instead of cutting through it
     const [leaf, sc, rot] = ON[i], P = g.attributes.position, s = [], y = [];
     for (let k = 0; k < P.count; k++) {
       const s0 = -P.getY(k), y0 = P.getX(k);             // long side along the page, top of the art toward the binding
       s.push(sc + s0 * Math.cos(rot) - y0 * Math.sin(rot)); y.push(s0 * Math.sin(rot) + y0 * Math.cos(rot));
     }
-    const front = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, alphaTest: 0.5 }));
-    const backSide = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#efece4', roughness: 0.7, side: THREE.BackSide, alphaMap: outline, alphaTest: 0.5 }));
+    const front = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, color: '#d2d0cb', roughness: 0.8, envMapIntensity: 0.6, alphaTest: 0.5 }));
+    const backSide = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#cfcbc2', roughness: 0.8, envMapIntensity: 0.6, side: THREE.BackSide, alphaMap: outline, alphaTest: 0.5 }));
     front.receiveShadow = backSide.receiveShadow = true;         // no shadow casting: it would stripe the page it lies on
     front.frustumCulled = backSide.frustumCulled = false;
     book.add(front, backSide);
@@ -272,5 +274,11 @@ export async function buildPassport(pages) {
     return { open, inked };
   }
 
-  return { update };
+  /** Prints the pages and the boarding passes again in the current language. */
+  async function reprint(onPage) {
+    tickets.forEach(({ t, flight, i }) => { ticketArt(flight, i, t.image); t.needsUpdate = true; });
+    await reprintPages(onPage);
+  }
+
+  return { update, reprint };
 }

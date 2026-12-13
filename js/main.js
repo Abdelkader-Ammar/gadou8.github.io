@@ -1,16 +1,18 @@
 // Entry point: writes the page text, builds the passport, warms up the GPU, then runs the render loop.
 import { Vector3 } from 'three';
-import { renderContent } from './content.js';
+import { renderContent, fillText } from './content.js';
+import { setLang } from './i18n.js';
+import { setupLangSwitch } from './langswitch.js';
 import { lerp, clamp, isMobile, viewH, measureViewH } from './util.js';
 import { renderer, scene, camera, world, book, setSize, DPR_MIN } from './three/stage.js';
 import { buildPages } from './three/pages.js';
 import { buildPassport, UVU } from './three/passport.js';
 import { poseAt, setView, LAST } from './choreo.js';
-import { uv, lamp, drawUV, resizeUV } from './uv.js';
+import { uv, lamp, drawUV, resizeUV, refreshUVWords } from './uv.js';
 import { lenis, turns, setupScroll } from './scroll.js';
-import { setupReveal } from './reveal.js';
+import { setupReveal, refreshReveals } from './reveal.js';
 
-const { gsap } = window;
+const { gsap, ScrollTrigger } = window;
 const loader = window.loader;
 
 renderContent();
@@ -102,7 +104,7 @@ const touched = () => { lastInput = performance.now(); };
 lenis.on('scroll', touched);
 addEventListener('loader-out', touched, { once: true });
 
-let spread = 0, vel = 0;
+let spread = 0, vel = 0, reprinted = false;   // reprinted: a page was printed again and must be shown
 const lastPose = new Float32Array(17);   // the world matrix and camera distance last drawn
 function poseChanged() {
   const e = world.matrixWorld.elements;
@@ -137,7 +139,8 @@ gsap.ticker.add(() => {
   UVU.uUvOn.value = uv.level;
 
   // draw only when something on screen changed: the passport moved, a stamp faded, or the lit lamp moved
-  if (poseChanged() || inked || (lampMoved && uv.level > 0.002)) {
+  if (poseChanged() || inked || reprinted || (lampMoved && uv.level > 0.002)) {
+    reprinted = false;
     renderer.render(scene, camera);
     watchFrameRate(now);
   } else lastFrame = 0;
@@ -160,6 +163,18 @@ function watchFrameRate(now) {
     slowFrames = 0;
   }
 }
+
+/* ---------------- language ----------------
+   The text is rewritten in place and the visible block engraves itself again; the passport reprints
+   its pages one per frame, so the switch never stalls the scroll. */
+setupLangSwitch(async l => {
+  setLang(l);
+  fillText();
+  refreshReveals();
+  refreshUVWords();
+  ScrollTrigger.refresh();
+  await passport.reprint(() => { reprinted = true; });
+});
 
 renderer.render(scene, camera);
 loader.done();

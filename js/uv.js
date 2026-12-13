@@ -3,13 +3,15 @@
 // and while it is on the lamp replaces the cursor. On touch screens the lamp follows the finger.
 import { SIDES } from './choreo.js';
 import { canvas, rand, lerp, viewH, isMobile } from './util.js';
+import { DATA } from './data.js';
+import { tr } from './i18n.js';
 
 const { gsap } = window;
 const bg = document.getElementById('uv'), bx = bg.getContext('2d');
 const lampEl = document.getElementById('lamp');
 const btn = document.getElementById('uvbtn'), stateEl = document.getElementById('uvstate');
 // the chapter words along the bottom; the landing page has none, the cover says GADOU8
-const WORDS = ['', 'IDENTITY', 'EDUCATION', 'EXPERIENCE', 'EXPERIENCE', 'PROJECTS', 'NEXT STOP'];
+const WORDS = () => tr(DATA.copy.uvWords);
 const LR = 300;                                   // lamp radius on the background, px
 const S = 1;     // full resolution: at half, the 1 px lines looked stepped
 const spot = canvas(LR * 2, LR * 2), sx = spot.getContext('2d');
@@ -46,12 +48,15 @@ function word(k) {
   const W = innerWidth, H = viewH(), c = canvas(W, H), x = c.getContext('2d');
   // as big as it can be while still fitting the width (EXPERIENCE is long on a phone)
   let size = Math.round(W * 0.15);
-  do { x.font = `700 ${size}px "Space Grotesk"`; size -= 2; } while (x.measureText(WORDS[k]).width > W * 0.92 && size > 12);
+  do { x.font = `700 ${size}px "Space Grotesk"`; size -= 2; } while (x.measureText(WORDS()[k]).width > W * 0.92 && size > 12);
   x.textAlign = 'center'; x.lineWidth = 1.6;
-  x.strokeStyle = 'rgba(198,255,0,.9)'; x.strokeText(WORDS[k], W / 2, H * 0.9);
+  x.strokeStyle = 'rgba(198,255,0,.9)'; x.strokeText(WORDS()[k], W / 2, H * 0.9);
   return c;
 }
 const getWord = k => (words[k] ??= word(k));
+
+/** After a language switch: the chapter words are drawn again. */
+export function refreshUVWords() { words = []; lastSig = ''; }
 
 export function resizeUV() {
   bg.width = Math.round(innerWidth * S); bg.height = Math.round(viewH() * S);
@@ -143,8 +148,8 @@ export function drawUV(k) {
   bx.clearRect(bx0, by0, BEND * 2, BEND * 2);
   bx.globalAlpha = 0.07 * fade; bx.drawImage(A, ox, oy);
   if (B) { bx.globalAlpha = 0.07 * (1 - fade); bx.drawImage(B, ox, oy); }
-  if (WORDS[cur]) { bx.globalAlpha = 0.17 * fade; bx.drawImage(getWord(cur), ox * 0.5, oy * 0.5); }
-  if (B && WORDS[prev]) { bx.globalAlpha = 0.17 * (1 - fade); bx.drawImage(getWord(prev), ox * 0.5, oy * 0.5); }
+  if (WORDS()[cur]) { bx.globalAlpha = 0.17 * fade; bx.drawImage(getWord(cur), ox * 0.5, oy * 0.5); }
+  if (B && WORDS()[prev]) { bx.globalAlpha = 0.17 * (1 - fade); bx.drawImage(getWord(prev), ox * 0.5, oy * 0.5); }
   bx.globalAlpha = 1; bx.lineWidth = 1; bx.strokeStyle = 'rgba(160,140,255,.08)';
   bx.save(); bx.beginPath(); bx.rect(bx0, by0, BEND * 2, BEND * 2); bx.clip();
   waves(bx, bx0, by0, bx0 + BEND * 2, by0 + BEND * 2, 0, 0, true);

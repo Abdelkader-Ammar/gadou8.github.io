@@ -6,7 +6,6 @@
   h2 { font-size: clamp(32px, 9vw, 44px); margin: 12px 0 14px; }
   h3 { font-size: clamp(28px, 8vw, 40px); margin: 12px 0 10px; }
   p { font-size: 15px; }
-  .label { font-size: 11px; }
   .org, .pf dd { font-size: 15px; }
   .points li { font-size: 14.5px; margin-bottom: 7px; }
   .turn { height: 70vh; }
@@ -37,9 +36,6 @@
   .exp-meter { left: var(--gut); bottom: calc(3svh + env(safe-area-inset-bottom)); }
 
   .uvbtn, .lamp { display: none; }   /* no UV lamp on phones */
+  .hud { top: calc(14px + env(safe-area-inset-top)); right: 14px; }
   .btn { flex: 1 1 auto; text-align: center; }
-  .rail { right: 4px; top: 44%; }
-  .rail button { padding: 3px 0 3px 6px; }
-  .rail i { width: 6px; }
-  .rail button.on i { width: 14px; }
 }

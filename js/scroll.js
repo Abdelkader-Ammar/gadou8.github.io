@@ -83,7 +83,6 @@ export function setupScroll(pages) {
    or a strong flick) skims freely and lands on the nearest resting point when it stops. */
 function setupSnap(track, dist, inkProjects) {
   let points = [], owners = [];                // owners[i]: the block resting point i shows
-  const rail = document.getElementById('rail');
   const build = () => {
     const vh = innerHeight, phone = isMobile(), pts = [[0, document.querySelector('.hero')]];
     const rest = el => {
@@ -102,22 +101,13 @@ function setupSnap(track, dist, inkProjects) {
     }
     pts.sort((a, b) => a[0] - b[0]);
     points = pts.map(p => p[0]); owners = pts.map(p => p[1]);
-    // the chapter rail: one tick per resting point
-    rail.innerHTML = owners.map((el, i) => {
-      const label = i ? (el.querySelector('.label')?.textContent || '').replace(/\s+/g, ' ').trim() : 'Cover';
-      return `<button type="button" data-i="${i}" aria-label="${label.replace(/"/g, '')}"><i></i></button>`;
-    }).join('');
     focus(nearest(lenis.scroll), true);
   };
-  rail.addEventListener('click', e => { const b = e.target.closest('button'); if (b) glideTo(+b.dataset.i); });
-
-  // the rail shows where you are; in Projects the current project's stamp is inked
+  // where you are: in Projects the current project's stamp is inked
   let focused = -1;
   function focus(j, force) {
     if (j === focused && !force) return;
     focused = j;
-    [...rail.children].forEach((b, i) => b.classList.toggle('on', i === j));
-    rail.classList.toggle('away', j === 0);   // the landing page is only the passport
     document.documentElement.classList.toggle('at-cover', j === 0);
     const o = owners[j];
     inkProjects(o && o.matches('.proj') ? +o.dataset.i : -1);
