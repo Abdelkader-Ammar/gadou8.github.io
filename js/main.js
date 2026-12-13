@@ -72,7 +72,7 @@ const photo = await new Promise((ok, fail) => {
   im.onerror = () => fail(new Error('photo failed to load'));
   im.src = 'assets/img/photo.png';
 });
-const pages = buildPages(photo);
+const pages = await buildPages(photo);
 
 loader.progress(0.5);
 const passport = await buildPassport(pages);
@@ -141,5 +141,16 @@ function watchFrameRate() {
   }
 }
 
+// warm the GPU before the loader hands over: compile the shaders and upload the textures a few per frame,
+// so the first real frame doesn't stall in the middle of the loader's fade
+loader.progress(0.85);
+try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch (e) { /* compiles on first render instead */ }
+{
+  const maps = new Set();
+  scene.traverse(o => { const ms = o.material ? [].concat(o.material) : []; ms.forEach(m => ['map', 'normalMap', 'roughnessMap', 'alphaMap'].forEach(k => m[k] && maps.add(m[k]))); });
+  let n = 0;
+  for (const t of maps) { renderer.initTexture(t); if (++n % 3 === 0) await new Promise(requestAnimationFrame); }
+}
+renderer.render(scene, camera);
 loader.done();
 addEventListener('loader-out', () => { lastInput = performance.now(); }, { once: true });

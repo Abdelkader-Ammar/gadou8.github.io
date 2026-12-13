@@ -3,6 +3,18 @@
 // fades and the real passport is inside the line; then the line fades too.
 // main.js reports progress through window.loader and gives the outline through window.coverOutline().
 (() => {
+  // always start at the top: the outline is traced where the passport sits on the landing page
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  scrollTo(0, 0);
+  // no scrolling while it loads (these run before the site's own scroll handlers and stop them)
+  const block = e => { e.preventDefault(); e.stopImmediatePropagation(); };
+  const KEYS = [' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'];
+  const blockKey = e => { if (KEYS.includes(e.key)) block(e); };
+  const opts = { passive: false, capture: true };
+  addEventListener('wheel', block, opts); addEventListener('touchmove', block, opts); addEventListener('keydown', blockKey, true);
+  const unlock = () => {
+    removeEventListener('wheel', block, opts); removeEventListener('touchmove', block, opts); removeEventListener('keydown', blockKey, true);
+  };
   const $ = id => document.getElementById(id);
   const root = $('loader'), bg = $('ld-bg'), cv = $('ld-line'), x = cv.getContext('2d');
   const MIN_MS = 1800;
@@ -17,8 +29,15 @@
   size();
   addEventListener('resize', size);
 
-  // the outline as screen points, closed loop starting at the top of the spine
-  const outline = () => (window.coverOutline ? window.coverOutline() : null);
+  // the outline as screen points, closed loop starting at the top of the spine. It doesn't move while
+  // loading, so it is worked out once; during the hand-off it follows the passport live.
+  let cached = null, live = false;
+  const outline = () => {
+    if (!window.coverOutline) return null;
+    if (live || !cached) cached = window.coverOutline();
+    return cached;
+  };
+  addEventListener('resize', () => { cached = null; });
 
   function draw(p, alpha, pct) {
     x.clearRect(0, 0, W, H);
@@ -53,7 +72,7 @@
 
   // the screen fades and the passport is inside the line; then the line goes too
   function finish() {
-    finished = true;
+    finished = true; live = true;
     window.dispatchEvent(new Event('loader-out'));
     const t1 = performance.now(), FADE = calm ? 1 : 800, LINE = calm ? 1 : 500;
     const step = now => {
@@ -62,7 +81,7 @@
       const line = 1 - Math.max(0, Math.min(1, (k - FADE * 0.7) / LINE));
       draw(1, line, false);
       if (line > 0) return requestAnimationFrame(step);
-      root.remove();
+      root.remove(); unlock();
     };
     requestAnimationFrame(step);
   }
@@ -70,7 +89,7 @@
   function fail(msg) {
     finished = true;
     if (!$('loader')) return;
-    root.classList.add('err');
+    root.classList.add('err'); unlock();
     $('ld-err').textContent = 'Could not load · ' + msg;
   }
 

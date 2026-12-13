@@ -25,7 +25,7 @@ function page(draw) {
   return p;
 }
 
-export function buildPages(photo) {
+export async function buildPages(photo) {
   const data = page(x => drawData(x, photo));
 
   // pages print only the paper; the stamps are separate layers on top (three/passport.js), so they can
@@ -67,7 +67,7 @@ export function buildPages(photo) {
   const endFront = page(x => endpaper(x, 'L', ['THIS PASSPORT CONTAINS 10 PAGES', 'IDENTITY · EDUCATION · EXPERIENCE · PROJECTS']));
   const endBack = page(x => endpaper(x, 'R', ['GADOU8.ME']));
 
-  all.forEach(p => p.draw(p.x));
+  for (const p of all) { p.draw(p.x); await new Promise(requestAnimationFrame); }   // one page per frame: the loader stays smooth
   return {
     edu, proj, endFront, endBack, stamps,
     // each turning leaf: [front = right-hand page, back = left-hand page once turned]
