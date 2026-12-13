@@ -1,0 +1,9 @@
+# Blender autosave backups
+*.blend1
+# reference images that are not ours to publish
+*.avif
+__pycache__/
+.DS_Store
+Thumbs.db
+# design comparison page, not part of the site
+lab/

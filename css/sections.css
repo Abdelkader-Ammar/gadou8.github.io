@@ -1,0 +1,67 @@
+/* The chapters. On desktop the text column sits beside the passport, on the side the passport is not. */
+.col { width: var(--colw); margin: 0 var(--gut) 0 auto; }
+.col.left { margin: 0 auto 0 var(--gut); }
+
+/* page-turn spacers: scrolling through one turns a page */
+.turn { height: 85vh; }
+
+/* cover */
+.hero { height: 100vh; height: 100svh; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6vh; }
+.cue { text-align: center; }
+.cue::after { display: none; }
+.cue i { display: block; width: 1px; height: 56px; margin: 12px auto 0; background: linear-gradient(var(--fg), transparent); }
+.cue .touch { display: none; }
+@media (hover: none) { .cue .mouse { display: none; } .cue .touch { display: inline; } }
+
+/* 01 holder, 05 observations */
+.chapter { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin-top: 20px; font-size: 15px; }
+.facts dt { font-family: var(--mono); font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; padding-top: 3px; }
+
+/* 02 education: fully vertical */
+.entry { min-height: 78vh; display: flex; flex-direction: column; justify-content: center; }
+.org { color: var(--mute); font-size: clamp(16px, 1.3vw, 21px); }
+.pf { display: flex; flex-wrap: wrap; gap: 10px 34px; margin-top: 22px; }
+.pf dt { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.pf dd { font-size: clamp(16px, 1.2vw, 19px); margin-top: 4px; }
+.certs { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+.edu { list-style: none; border-top: 1px solid var(--line); }
+.edu li { display: grid; grid-template-columns: 150px 1fr; gap: 18px; align-items: baseline; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.edu .code { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.edu h4 { font-size: clamp(18px, 1.45vw, 24px); font-weight: 500; letter-spacing: -.01em; line-height: 1.2; }
+.edu .org { font-size: 14px; margin-top: 4px; }
+
+/* 03 experience: fully horizontal. The track slides sideways under a pinned screen. */
+.exp { height: 100vh; position: relative; overflow: hidden; }
+.exp-clip {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 50vw; overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 90%, transparent);
+          mask: linear-gradient(90deg, transparent, #000 6%, #000 90%, transparent);
+}
+.exp-track { position: absolute; top: 0; left: 0; height: 100%; display: flex; align-items: center; gap: 5vw; padding: 0 8vw; }
+.xcard { flex: 0 0 min(560px, 38vw); }
+.xcard h2 { font-size: clamp(36px, 3.6vw, 64px); }
+.when { font-family: var(--mono); font-size: 13px; letter-spacing: .04em; }
+.exp-meter { position: absolute; left: 8vw; bottom: 6vh; display: flex; gap: 8px; }
+.exp-meter i { width: 28px; height: 2px; background: #3f3f46; transition: background .3s; }
+.exp-meter i.on { background: var(--lime); }
+
+/* 04 projects */
+.proj { min-height: 90vh; display: flex; flex-direction: column; justify-content: center; }
+
+/* 05 contact */
+.btns { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.btn {
+  text-decoration: none; border: 1px solid #52525b; padding: 12px 18px; border-radius: 999px; font-weight: 500; font-size: 15px;
+  transition: background .2s, color .2s, border-color .2s;
+}
+.btn:hover { border-color: var(--fg); }
+.btn.lime { background: var(--lime); color: var(--bg); border-color: var(--lime); }
+
+/* the chapter rail: one tick per resting point, the current one in lime */
+.rail { position: fixed; right: 18px; top: 50%; transform: translateY(-50%); z-index: 20; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; transition: opacity .5s; }
+.rail.away { opacity: 0; pointer-events: none; }
+.rail button { display: block; padding: 5px 0 5px 10px; background: none; border: 0; cursor: pointer; }
+.rail i { display: block; width: 10px; height: 2px; background: #3f3f46; transition: width .45s cubic-bezier(.2, .8, .2, 1), background .3s; }
+.rail button:hover i { background: var(--mute); width: 16px; }
+.rail button.on i { width: 26px; background: var(--lime); }

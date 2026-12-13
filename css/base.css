@@ -1,0 +1,61 @@
+/* Tokens, reset and the type every chapter shares. Palette from the GitHub access badge. */
+:root {
+  --bg: #0b0c0f;
+  --fg: #f4f4f5;
+  --mute: #a1a1aa;
+  --dim: #71717a;
+  --line: #27272a;
+  --lime: #c6ff00;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --sans: 'Space Grotesk', system-ui, sans-serif;
+  --colw: min(600px, 40vw);   /* text column */
+  --gut: 6vw;                 /* outer margin of the text column */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  color: var(--fg);
+  font-family: var(--sans);
+  background: radial-gradient(110% 80% at 34% 45%, #1c1e24 0%, #101115 45%, var(--bg) 75%) fixed;
+  overflow-x: hidden;
+}
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+
+/* the two fixed canvases behind the text: the UV print and the WebGL passport */
+#uv, #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; }
+#uv { pointer-events: none; }
+main { position: relative; z-index: 1; }
+
+/* chapter label: "01 · Holder" */
+.label {
+  position: relative; display: inline-block;
+  font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute);
+}
+.label b { color: var(--lime); font-weight: 500; }
+.label::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px; background: var(--lime);
+  transform: scaleX(var(--wipe, 0)); transform-origin: 0 50%;
+}
+
+h2 { font-size: clamp(46px, 5.4vw, 96px); font-weight: 500; letter-spacing: -.04em; line-height: .92; margin: 18px 0 26px; }
+h3 { font-size: clamp(40px, 4.3vw, 78px); font-weight: 500; letter-spacing: -.04em; line-height: .94; margin: 18px 0 16px; }
+p { color: #d4d4d8; line-height: 1.55; font-size: clamp(16px, 1.25vw, 20px); max-width: 36em; }
+
+/* bullet lists in the chapters */
+.points { list-style: none; margin-top: 14px; }
+.points li { position: relative; padding-left: 20px; margin-bottom: 9px; color: #d4d4d8; line-height: 1.5; font-size: clamp(15px, 1.2vw, 19px); }
+.points li::before { content: ''; position: absolute; left: 0; top: .62em; width: 7px; height: 7px; background: var(--lime); }
+.points.arrows li::before { content: '→'; top: 0; width: auto; height: auto; background: none; color: var(--lime); font-size: 13px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.chips span { font-family: var(--mono); font-size: 12px; border: 1px solid #3f3f46; padding: 4px 8px; border-radius: 999px; }
+
+/* split headings: words keep together, characters animate */
+.w { display: inline-block; white-space: nowrap; }
+.c { display: inline-block; white-space: pre; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

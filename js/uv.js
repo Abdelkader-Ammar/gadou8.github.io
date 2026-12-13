@@ -1,0 +1,151 @@
+// The UV lamp. The background carries a security print per chapter that is barely there until the
+// lamp passes over it. The switch (button or the U key) turns the lamp on with a fluorescent flicker,
+// and while it is on the lamp replaces the cursor. On touch screens the lamp follows the finger.
+import { SIDES } from './choreo.js';
+import { canvas, rand, lerp } from './util.js';
+
+const { gsap } = window;
+const bg = document.getElementById('uv'), bx = bg.getContext('2d');
+const lampEl = document.getElementById('lamp');
+const btn = document.getElementById('uvbtn'), stateEl = document.getElementById('uvstate');
+const WORDS = ['GADOU8', 'IDENTITY', 'EDUCATION', 'EXPERIENCE', 'EXPERIENCE', 'PROJECTS', 'NEXT STOP'];
+const LR = 300;                                   // lamp radius on the background, px
+const spot = canvas(LR * 2, LR * 2), sx = spot.getContext('2d');
+
+export const uv = { on: false, level: 0 };        // level: brightness, flickers on the way up
+export const lamp = { x: innerWidth * 0.62, y: innerHeight * 0.4, tx: innerWidth * 0.62, ty: innerHeight * 0.4, seen: false };
+
+let patterns = [], cur = 0, prev = 0, fade = 1, lastSig = '';
+
+/* ---------------- the print for chapter k: a guilloché rosette, microtext rings and the chapter word ---------------- */
+function pattern(k) {
+  const W = bg.width, H = bg.height, c = canvas(W, H), x = c.getContext('2d');
+  const cx = W * (0.5 + (SIDES[k] || 0) * 0.26), cy = H * 0.5, R0 = Math.min(W, H) * 0.16;
+  const f1 = 5 + (k % 4), f2 = 13 + k * 2;
+  x.lineWidth = 1;
+  for (let n = 0; n < 80; n++) {
+    x.strokeStyle = n % 4 === 0 ? 'rgba(255,138,216,.7)' : n % 4 === 2 ? 'rgba(143,227,255,.55)' : 'rgba(198,255,0,.6)';
+    x.beginPath();
+    for (let t = 0; t <= Math.PI * 2 + 0.01; t += 0.008) {
+      const rr = R0 + n * 3.4 + 38 * Math.sin(f1 * t + n * 0.05) + 14 * Math.sin(f2 * t - n * 0.035);
+      t ? x.lineTo(cx + rr * Math.cos(t), cy + rr * Math.sin(t)) : x.moveTo(cx + rr * Math.cos(t), cy + rr * Math.sin(t));
+    }
+    x.stroke();
+  }
+  x.fillStyle = 'rgba(179,156,255,.8)'; x.font = '500 11px "IBM Plex Mono"'; x.textAlign = 'center';
+  [R0 * 0.55, R0 * 0.75, R0 + 80 * 3.4 + 70].forEach((rad, q) => {
+    const txt = 'ABDELKADER AMMAR · GADOU8.ME · '.repeat(20), n = Math.floor(rad * Math.PI * 2 / 8);
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + q;
+      x.save(); x.translate(cx + rad * Math.cos(a), cy + rad * Math.sin(a)); x.rotate(a + Math.PI / 2); x.fillText(txt[i % txt.length], 0, 0); x.restore();
+    }
+  });
+  x.font = `700 ${Math.round(W * 0.15)}px "Space Grotesk"`; x.lineWidth = 2;
+  x.strokeStyle = 'rgba(198,255,0,.75)'; x.strokeText(WORDS[k], W / 2, H * 0.9);
+  return c;
+}
+const getPattern = k => (patterns[k] ??= pattern(k));
+
+export function resizeUV() {
+  bg.width = Math.round(innerWidth); bg.height = Math.round(innerHeight);
+  patterns = []; waveCache = null; lastSig = '';
+}
+
+/* ---------------- the switch ---------------- */
+export function setUV(on) {
+  uv.on = on;
+  document.documentElement.classList.toggle('uv-on', on);
+  btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); stateEl.textContent = on ? 'ON' : 'OFF';
+  gsap.killTweensOf(uv);
+  if (on) {
+    gsap.timeline()   // a blacklight tube stuttering on
+      .to(uv, { level: 0.7, duration: 0.05 }).to(uv, { level: 0.05, duration: 0.06 }).to(uv, { level: 0.9, duration: 0.05 })
+      .to(uv, { level: 0.2, duration: 0.08 }).to(uv, { level: 1, duration: 0.25, ease: 'power2.out' });
+  } else gsap.to(uv, { level: 0, duration: 0.3, ease: 'power2.in' });
+}
+btn.addEventListener('click', () => setUV(!uv.on));
+addEventListener('keydown', e => { if ((e.key === 'u' || e.key === 'U') && !e.metaKey && !e.ctrlKey && !e.altKey) setUV(!uv.on); });
+
+const aim = (x, y) => { lamp.tx = x; lamp.ty = y; lamp.seen = true; };
+addEventListener('pointermove', e => aim(e.clientX, e.clientY));
+addEventListener('touchstart', e => aim(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+addEventListener('touchmove', e => aim(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+
+/* ---------------- drawing ----------------
+   Performance: the wave field is drawn once per screen size; each frame only redraws the patch
+   around the lamp, where the lines bend away from it. */
+const BEND = 420;                                 // the lines bend within this distance of the lamp
+let waveCache = null;
+
+function waves(ctx, x0, y0, x1, y1, ox, oy, bendIt) {
+  ctx.beginPath();
+  const i0 = Math.floor(x0 / 14) * 14;
+  for (let j = Math.floor(y0 / 20) * 20 - 20; j < y1 + 20; j += 20) {
+    for (let i = i0; i <= x1 + 14; i += 14) {
+      let yy = j + 7 * Math.sin(i * 0.011 + j * 0.03);
+      if (bendIt) {
+        const dx = i - lamp.x, dy = j - lamp.y, d2 = dx * dx + dy * dy;
+        if (d2 < BEND * BEND) { const push = 70 * Math.exp(-d2 / 30000); yy += (dy >= 0 ? push : -push) * Math.min(1, Math.abs(dy) / 40 + 0.3); }
+      }
+      i === i0 ? ctx.moveTo(i - ox, yy - oy) : ctx.lineTo(i - ox, yy - oy);
+    }
+  }
+  ctx.stroke();
+}
+function getWaves() {
+  if (waveCache) return waveCache;
+  waveCache = canvas(bg.width, bg.height);
+  const x = waveCache.getContext('2d');
+  x.lineWidth = 1; x.strokeStyle = 'rgba(160,140,255,.08)';
+  waves(x, 0, 0, bg.width, bg.height, 0, 0, false);
+  return waveCache;
+}
+
+/** Draws the background for chapter k. Returns false when nothing changed, so the frame can be skipped. */
+export function drawUV(k) {
+  if (k !== cur) { prev = cur; cur = k; fade = 0; }
+  fade = Math.min(1, fade + 0.03);
+  if (!lamp.seen && uv.on) {   // lamp on but nobody has pointed yet: it drifts on its own (off, it rests: no repaint)
+    const t = performance.now() / 1000;
+    lamp.tx = innerWidth * (0.5 + 0.3 * Math.sin(t * 0.4)); lamp.ty = innerHeight * (0.5 + 0.25 * Math.sin(t * 0.53));
+  }
+  const follow = uv.on && lamp.seen ? 1 : 0.2;   // as a cursor it must not lag
+  lamp.x = lerp(lamp.x, lamp.tx, follow); lamp.y = lerp(lamp.y, lamp.ty, follow);
+  const sig = `${Math.round(lamp.x)},${Math.round(lamp.y)},${cur},${fade.toFixed(2)},${bg.width},${uv.level.toFixed(3)}`;
+  if (sig === lastSig) return false;
+  lastSig = sig;
+
+  lampEl.style.transform = `translate3d(${lamp.x}px, ${lamp.y}px, 0)`;
+  const W = bg.width, H = bg.height, A = getPattern(cur), B = fade < 1 ? getPattern(prev) : null;
+  const ox = (0.5 - lamp.x / W) * 60, oy = (0.5 - lamp.y / H) * 40;   // the print drifts against the lamp
+
+  // straight lines everywhere, then the bent ones around the lamp
+  bx.clearRect(0, 0, W, H);
+  bx.drawImage(getWaves(), 0, 0);
+  const bx0 = Math.max(0, lamp.x - BEND), by0 = Math.max(0, lamp.y - BEND);
+  bx.clearRect(bx0, by0, BEND * 2, BEND * 2);
+  bx.globalAlpha = 0.07 * fade; bx.drawImage(A, ox, oy);
+  if (B) { bx.globalAlpha = 0.07 * (1 - fade); bx.drawImage(B, ox, oy); }
+  bx.globalAlpha = 1; bx.lineWidth = 1; bx.strokeStyle = 'rgba(160,140,255,.08)';
+  bx.save(); bx.beginPath(); bx.rect(bx0, by0, BEND * 2, BEND * 2); bx.clip();
+  waves(bx, bx0, by0, bx0 + BEND * 2, by0 + BEND * 2, 0, 0, true);
+  bx.restore();
+  if (uv.level < 0.002) return true;
+
+  // under the lamp the print fluoresces (drawn only in a box around the lamp)
+  const x0 = lamp.x - LR, y0 = lamp.y - LR;
+  sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, LR * 2, LR * 2);
+  sx.globalAlpha = fade; sx.drawImage(A, ox - x0, oy - y0);
+  if (B) { sx.globalAlpha = 1 - fade; sx.drawImage(B, ox - x0, oy - y0); }
+  sx.globalAlpha = 1; sx.lineWidth = 1.2; sx.strokeStyle = 'rgba(190,170,255,.55)'; waves(sx, x0, y0, x0 + LR * 2, y0 + LR * 2, x0, y0, true);
+  sx.globalCompositeOperation = 'destination-in';
+  const g = sx.createRadialGradient(LR, LR, 0, LR, LR, LR);
+  g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.55, 'rgba(0,0,0,.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  sx.fillStyle = g; sx.fillRect(0, 0, LR * 2, LR * 2);
+  bx.globalAlpha = uv.level; bx.drawImage(spot, x0, y0); bx.globalAlpha = 1;
+  // violet spill
+  const s2 = bx.createRadialGradient(lamp.x, lamp.y, 0, lamp.x, lamp.y, 340);
+  s2.addColorStop(0, `rgba(120,90,255,${0.12 * uv.level})`); s2.addColorStop(1, 'rgba(120,90,255,0)');
+  bx.fillStyle = s2; bx.fillRect(lamp.x - 340, lamp.y - 340, 680, 680);
+  return true;
+}
