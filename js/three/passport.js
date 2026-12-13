@@ -19,7 +19,8 @@ export const UVU = {
 };
 
 function pageMat(map, side) {
-  const m = new THREE.MeshStandardMaterial({ map, side, roughness: 0.9, alphaTest: 0.5 });
+  // a warm tint under the print: under the key light the paper otherwise renders almost white and loses its cream
+  const m = new THREE.MeshStandardMaterial({ map, side, roughness: 0.9, alphaTest: 0.5, color: new THREE.Color('#d6ccb8') });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, UVU);
     sh.fragmentShader = 'uniform vec2 uLamp;\nuniform float uUvR;\nuniform sampler2D uUvMap;\nuniform float uUvOn;\n' +

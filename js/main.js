@@ -34,6 +34,7 @@ resize();
    exactly where it will appear (window.coverOutline, used by js/loader.js). */
 {
   const P = poseAt(0);
+  camera.position.z = P.camZ;   // the landing distance (phones sit much further back): the outline must use it too
   world.position.set(P.x, P.y, P.lift);
   world.rotation.set(P.tilt + P.rx, P.ry, P.rz);
   book.position.x = -0.445;   // closed: the cover is centred
