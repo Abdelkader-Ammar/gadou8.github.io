@@ -1,10 +1,8 @@
-// Text entrances. Headings are laser-engraved like a data page: each glyph burns in lime and cools to white.
+// Text entrances. Headings come in glyph by glyph, like a line being printed.
 // Body text rises into place (transform and opacity only, so it stays cheap).
 const { gsap, ScrollTrigger } = window;
 
 const BODY = 'p, li, .org, .when, .chips span, .facts dt, .facts dd, .pf, .btn, .repo';
-const HOT = '0 0 18px rgba(198,255,0,.95), 0 0 3px rgba(230,255,150,1)';
-const COLD = '0 0 0px rgba(198,255,0,0), 0 0 0px rgba(230,255,150,0)';
 
 // wrap every character of a heading in a span, keeping words together
 function splitChars(el) {
@@ -36,9 +34,8 @@ function revealer(el) {
     const each = Math.min(0.022, 0.9 / Math.max(1, chars.length));
     tl = gsap.timeline({ paused: true });
     if (chars.length) {
-      gsap.set(chars, { opacity: 0, y: 8, textShadow: HOT });
-      tl.to(chars, { opacity: 1, y: 0, duration: 0.18, ease: 'power2.out', stagger: each }, 0)
-        .to(chars, { textShadow: COLD, duration: 0.9, ease: 'power2.out', stagger: each }, 0.12);
+      gsap.set(chars, { opacity: 0, y: 8 });
+      tl.to(chars, { opacity: 1, y: 0, duration: 0.18, ease: 'power2.out', stagger: each }, 0);
     }
     if (body.length) {
       gsap.set(body, { y: 22, opacity: 0 });

@@ -1,12 +1,12 @@
 /* The corner controls (language, UV light), and the lamp that becomes the cursor while UV is on. */
 .hud { position: fixed; top: 22px; right: 24px; z-index: 25; display: flex; gap: 10px; }
-.hud kbd { font: 500 10px var(--mono); border: 1px solid #3f3f46; border-radius: 4px; padding: 1px 5px; color: var(--dim); }
+.hud kbd { font: 500 10px var(--sans); border: 1px solid #3f3f46; border-radius: 4px; padding: 1px 5px; color: var(--dim); }
 
 /* language: EN and FR as two airports on a route; the plane flies to the chosen one and turns to face the other */
 .langbtn {
   display: flex; align-items: center; height: 36px; padding: 0 13px;
   border: 1px solid #3f3f46; border-radius: 999px; background: rgba(11, 12, 15, .85);
-  font: 600 11px var(--mono); letter-spacing: .12em; cursor: pointer; transition: border-color .3s;
+  font: 600 11px var(--sans); letter-spacing: .12em; cursor: pointer; transition: border-color .3s;
 }
 .langbtn:hover { border-color: var(--dim); }
 .langbtn kbd { margin-left: 10px; }
@@ -26,7 +26,7 @@
 .uvbtn {
   display: flex; gap: 10px; align-items: center; padding: 9px 15px 9px 11px;
   border: 1px solid #3f3f46; border-radius: 999px; background: rgba(11, 12, 15, .85);
-  color: var(--mute); font: 500 11px var(--mono); letter-spacing: .14em; cursor: pointer;
+  color: var(--mute); font: 500 11px var(--sans); letter-spacing: .14em; cursor: pointer;
   transition: color .3s, border-color .3s, box-shadow .3s;
 }
 .uvbtn:hover { color: var(--fg); border-color: var(--dim); }
@@ -46,7 +46,7 @@
   content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
   border-radius: 50%; background: #e6dcff; box-shadow: 0 0 8px #b9a4ff;
 }
-.lamp span { position: absolute; left: 48px; top: 12px; font: 500 10px var(--mono); letter-spacing: .1em; color: rgba(200, 185, 255, .8); white-space: nowrap; }
+.lamp span { position: absolute; left: 48px; top: 12px; font: 500 10px var(--sans); letter-spacing: .1em; color: rgba(200, 185, 255, .8); white-space: nowrap; }
 html.uv-on .lamp { opacity: 1; }
 html.uv-on, html.uv-on * { cursor: none !important; }
 

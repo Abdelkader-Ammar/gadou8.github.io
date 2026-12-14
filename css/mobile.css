@@ -3,18 +3,18 @@
 @media (max-width: 820px) {
   :root { --gut: 16px; }
 
-  h2 { font-size: clamp(32px, 9vw, 44px); margin: 12px 0 14px; }
-  h3 { font-size: clamp(28px, 8vw, 40px); margin: 12px 0 10px; }
+  h2 { font-size: clamp(32px, 9vw, 44px); margin: 12px 0 16px; }
+  h3 { font-size: clamp(28px, 8vw, 40px); margin: 12px 0 12px; }
   p { font-size: 15px; }
   .org, .pf dd { font-size: 15px; }
-  .points li { font-size: 14.5px; margin-bottom: 7px; }
+  .points li { font-size: 14.5px; margin-bottom: 8px; }
   .turn { height: 70vh; }
 
   .col, .col.left { width: auto; margin: 0 var(--gut); }
   .chapter, .entry, .certs, .proj { min-height: 100vh; min-height: 100svh; justify-content: flex-end; padding-bottom: calc(3svh + env(safe-area-inset-bottom)); }
 
   /* no box: the text sits on the page, over a dark fade at the bottom of the screen (.scrim) */
-  .card { padding: 0 6px 4px; }
+  .card { padding: 0 8px 4px; }
   .scrim {
     position: fixed; left: 0; right: 0; bottom: 0; height: 58vh; z-index: 1; pointer-events: none;
     background: linear-gradient(rgba(11, 12, 15, 0), rgba(11, 12, 15, .86) 34%, var(--bg) 70%);
@@ -23,14 +23,14 @@
   html.at-cover .scrim { opacity: 0; }
   main { z-index: 2; }
 
-  .pf { gap: 8px 22px; margin-top: 14px; }
-  .edu li { grid-template-columns: 74px 1fr; gap: 12px; padding: 11px 0; }
+  .pf { gap: 8px 24px; margin-top: 16px; }
+  .edu li { grid-template-columns: 72px 1fr; gap: 12px; padding: 12px 0; }
   .edu h4 { font-size: 16px; }
   .edu .org { font-size: 12.5px; }
 
   .exp-clip { width: 100%; -webkit-mask: none; mask: none; }
   .exp { height: 100vh; height: 100svh; }   /* the visible height: 100vh reaches under the browser's toolbar */
-  .exp-track { align-items: flex-end; gap: 12px; padding: 0 var(--gut) calc(3svh + 26px + env(safe-area-inset-bottom)); }
+  .exp-track { align-items: flex-end; gap: 12px; padding: 0 var(--gut) calc(3svh + 24px + env(safe-area-inset-bottom)); }
   .xcard { flex-basis: calc(100vw - 2 * var(--gut)); }
   .xcard h2 { font-size: clamp(28px, 8vw, 38px); }
   .exp-meter { left: var(--gut); bottom: calc(3svh + env(safe-area-inset-bottom)); }

@@ -67,7 +67,7 @@ window.coverOutline = () => {
 
 /* ---------------- print and build ---------------- */
 loader.progress(0.15);
-const fonts = ['700 30px "Space Grotesk"', '500 30px "Space Grotesk"', '500 30px "IBM Plex Mono"', '600 30px "IBM Plex Mono"', '500 40px "Caveat"'];
+const fonts = ['700 30px "Space Grotesk"', '500 30px "Space Grotesk"', '400 30px "OCR-B"', '500 40px "Caveat"'];
 await Promise.race([new Promise(r => setTimeout(r, 4000)), Promise.all(fonts.map(f => document.fonts.load(f)))]);
 
 loader.progress(0.3);

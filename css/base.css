@@ -1,4 +1,7 @@
 /* Tokens, reset and the type every chapter shares. Palette from the GitHub access badge. */
+/* OCR-B prints the machine-readable lines of the data page only, as on a real passport (subset to A-Z, 0-9 and <) */
+@font-face { font-family: 'OCR-B'; src: url('../assets/fonts/ocrb-mrz.woff2') format('woff2'); font-display: block; }
+
 :root {
   --bg: #0b0c0f;
   --fg: #f4f4f5;
@@ -6,7 +9,6 @@
   --dim: #71717a;
   --line: #27272a;
   --lime: #c6ff00;
-  --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --sans: 'Space Grotesk', system-ui, sans-serif;
   --colw: min(600px, 40vw);   /* text column */
   --gut: 6vw;                 /* outer margin of the text column */
@@ -17,11 +19,12 @@ html { background: var(--bg); -webkit-text-size-adjust: 100%; }
 body {
   color: var(--fg);
   font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
   background: var(--bg);
   overflow-x: hidden;
 }
 a { color: inherit; }
-:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
 
 /* the two fixed canvases behind the text: the UV print and the WebGL passport */
 /* the backdrop and the two canvases share one steady frame: as tall as the screen with the browser
@@ -34,18 +37,21 @@ body::before {
 #uv { pointer-events: none; }
 main { position: relative; z-index: 1; }
 
-h2 { font-size: clamp(46px, 5.4vw, 96px); font-weight: 500; letter-spacing: -.04em; line-height: .92; margin: 18px 0 26px; }
-h3 { font-size: clamp(40px, 4.3vw, 78px); font-weight: 500; letter-spacing: -.04em; line-height: .94; margin: 18px 0 16px; }
+h2 { font-size: clamp(46px, 5.4vw, 96px); font-weight: 500; letter-spacing: -.04em; line-height: .92; margin: 16px 0 24px; }
+h3 { font-size: clamp(40px, 4.3vw, 78px); font-weight: 500; letter-spacing: -.04em; line-height: .94; margin: 16px 0 16px; }
 p { color: #d4d4d8; line-height: 1.55; font-size: clamp(16px, 1.25vw, 20px); max-width: 36em; }
+
+/* keywords (*word* in data.js): a step brighter and a step heavier, nothing more */
+p strong, li strong { font-weight: 500; color: var(--fg); }
 
 /* bullet lists in the chapters */
 .points { list-style: none; margin-top: 14px; }
-.points li { position: relative; padding-left: 20px; margin-bottom: 9px; color: #d4d4d8; line-height: 1.5; font-size: clamp(15px, 1.2vw, 19px); }
-.points li::before { content: ''; position: absolute; left: 0; top: .62em; width: 7px; height: 7px; background: var(--lime); }
+.points li { position: relative; padding-left: 20px; margin-bottom: 8px; color: #d4d4d8; line-height: 1.5; font-size: clamp(15px, 1.2vw, 19px); }
+.points li::before { content: ''; position: absolute; left: 2px; top: .6em; width: 6px; height: 6px; border-radius: 50%; background: var(--fg); }
 
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.chips span { font-family: var(--mono); font-size: 12px; border: 1px solid #3f3f46; padding: 4px 8px; border-radius: 999px; }
-.repo { display: inline-block; margin-top: 16px; font-family: var(--mono); font-size: 13px; letter-spacing: .04em; color: var(--lime); text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chips span { font-family: var(--sans); font-size: 12px; border: 1px solid #3f3f46; padding: 4px 8px; border-radius: 4px; }
+.repo { display: inline-block; margin-top: 16px; font-family: var(--sans); font-size: 13px; letter-spacing: .04em; color: var(--lime); text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
 .repo:hover { opacity: .75; }
 
 /* split headings: words keep together, characters animate */

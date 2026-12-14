@@ -65,12 +65,12 @@ function paperRaw(x, side, tint, folio, header) {
   const gx = side === 'R' ? 0 : PX, g = x.createLinearGradient(gx, 0, side === 'R' ? 140 : PX - 140, 0);
   g.addColorStop(0, 'rgba(60,50,30,.22)'); g.addColorStop(1, 'rgba(60,50,30,0)');
   x.fillStyle = g; x.fillRect(0, 0, PX, PY);
-  x.font = '500 9px "IBM Plex Mono"'; x.fillStyle = 'rgba(60,90,90,.45)';
+  x.font = '500 9px "Space Grotesk"'; x.fillStyle = 'rgba(60,90,90,.45)';
   const micro = 'GADOU8ME·ABDELKADERAMMAR·'.repeat(12);
   x.fillText(micro, 60, 46); x.fillText(micro, 60, PY - 38);
-  x.fillStyle = 'rgba(40,50,60,.6)'; x.font = '500 20px "IBM Plex Mono"';
+  x.fillStyle = 'rgba(40,50,60,.6)'; x.font = '500 20px "Space Grotesk"';
   if (header) { x.textAlign = side === 'R' ? 'left' : 'right'; x.fillText(header, side === 'R' ? 84 : PX - 84, 96); }
-  x.textAlign = side === 'R' ? 'right' : 'left'; x.font = '500 24px "IBM Plex Mono"';
+  x.textAlign = side === 'R' ? 'right' : 'left'; x.font = '500 24px "Space Grotesk"';
   if (folio) x.fillText(pad(folio), side === 'R' ? PX - 70 : 70, PY - 70);   // the data page has none: its MRZ runs there
   x.restore(); x.textAlign = 'left';
 }
@@ -80,7 +80,7 @@ export function endpaper(x, side, lines) {
   x.clearRect(0, 0, PX, PY);
   x.save(); clipPage(x, side, 40);
   x.fillStyle = '#141821'; x.fillRect(0, 0, PX, PY); x.drawImage(G_END, 0, 0);
-  x.fillStyle = 'rgba(222,228,238,.85)'; x.textAlign = 'center'; x.font = '500 22px "IBM Plex Mono"';
+  x.fillStyle = 'rgba(222,228,238,.85)'; x.textAlign = 'center'; x.font = '500 22px "Space Grotesk"';
   lines.forEach((t, i) => x.fillText(t, PX / 2, PY * 0.82 + i * 36));
   x.restore(); x.textAlign = 'left';
 }
@@ -92,10 +92,10 @@ export function drawData(x, photo) {
   const P = DATA.person, LW = PY, LH = PX;
   x.save(); x.translate(0, PY); x.rotate(-Math.PI / 2);
   const F = (label, value, px, py, size = 32) => {
-    x.fillStyle = '#5b6470'; x.font = '500 17px "IBM Plex Mono"'; x.fillText(label, px, py);
+    x.fillStyle = '#5b6470'; x.font = '500 17px "Space Grotesk"'; x.fillText(label, px, py);
     x.fillStyle = '#15171c'; x.font = `700 ${size}px "Space Grotesk"`; x.fillText(value, px, py + size + 8);
   };
-  x.fillStyle = 'rgba(40,50,60,.65)'; x.font = '500 22px "IBM Plex Mono"'; x.fillText('PASSPORT · PASSEPORT', 80, 92);
+  x.fillStyle = 'rgba(40,50,60,.65)'; x.font = '500 22px "Space Grotesk"'; x.fillText('PASSPORT / PASSEPORT', 80, 92);
   x.textAlign = 'right'; x.fillText('GADOU8.ME', LW - 80, 92); x.textAlign = 'left';
 
   const fx = 80, fy = 130, fw = 330, fh = 420;
@@ -108,11 +108,11 @@ export function drawData(x, photo) {
   F('Surname / Nom', P.surname, 460, 252, 46); F('Given names / Prénoms', P.given, 460, 362, 46);
   F('Nationality / Nationalité', tr(P.nationality), 460, 472, 30); F('Place of study / Lieu', P.place, 820, 472, 30);
   F('Field / Domaine', tr(P.field), 460, 560, 30); F('Authority / Autorité', 'GADOU8.ME', 1080, 560, 30);
-  x.fillStyle = '#5b6470'; x.font = '500 17px "IBM Plex Mono"'; x.fillText("Holder's signature / Signature", 80, 600);
+  x.fillStyle = '#5b6470'; x.font = '500 17px "Space Grotesk"'; x.fillText("Holder's signature / Signature", 80, 600);
   x.fillStyle = '#1f2f7a'; x.font = '500 72px "Caveat"'; x.fillText('A. Ammar', 96, 674);
 
   x.fillStyle = 'rgba(255,255,255,.4)'; x.fillRect(0, LH - 215, LW, 180);
-  x.fillStyle = '#1a1c21'; x.font = '600 42px "IBM Plex Mono"';
+  x.fillStyle = '#1a1c21'; x.font = '400 46px "OCR-B"';
   const [l1, l2] = mrz(P);
   const cw = (LW - 160) / 44;
   [l1, l2].forEach((l, j) => [...l].forEach((ch, k) => x.fillText(ch, 80 + k * cw, LH - 138 + j * 72)));
@@ -200,7 +200,7 @@ export function departureArt(p, i) {
   x.beginPath(); x.moveTo(30, 30); x.lineTo(390, 30); x.lineTo(390, 230); x.lineTo(210, 280); x.lineTo(30, 230); x.closePath(); x.stroke();
   x.font = '700 22px "Space Grotesk"'; x.fillText('DEPARTED · SHIPPED', 210, 66);
   fitFont(x, p.code, 700, 330, 84); x.fillText(p.code, 210, 140);
-  x.font = '700 20px "IBM Plex Mono"'; x.fillText(`GADOU8 ✈ ${pad(i + 1)}`, 210, 206);
+  x.font = '700 20px "Space Grotesk"'; x.fillText(`GADOU8 ✈ ${pad(i + 1)}`, 210, 206);
   wear(x, 420, 300, i * 31 + 5, 1200);
   departureCache.set(i, c);
   return c;
@@ -219,12 +219,12 @@ export function ticketArt(x, i, c = canvas(TICKET_W, TICKET_H)) {
   NOTCHES.forEach(([cx, cy]) => { g.beginPath(); g.arc(cx, cy, 22, 0, 7); g.fill(); });
   g.globalCompositeOperation = 'source-over';
   const L = (label, value, px, py, sz = 34) => {
-    g.fillStyle = '#6b6b73'; g.font = '500 17px "IBM Plex Mono"'; g.fillText(label.toUpperCase(), px, py);
+    g.fillStyle = '#6b6b73'; g.font = '500 17px "Space Grotesk"'; g.fillText(label.toUpperCase(), px, py);
     g.fillStyle = '#141417'; g.font = `700 ${sz}px "Space Grotesk"`; g.fillText(value, px, py + sz + 6);
   };
   g.fillStyle = '#141417'; g.font = '700 38px "Space Grotesk"'; g.fillText(x.company, 52, 78);
-  g.fillStyle = '#6b6b73'; g.font = '500 18px "IBM Plex Mono"'; g.textAlign = 'right';
-  g.fillText(`${tr(K.pass)} · ${pad(i + 1)}/${pad(DATA.experience.length)}`, 1010, 74); g.textAlign = 'left';
+  g.fillStyle = '#6b6b73'; g.font = '500 18px "Space Grotesk"'; g.textAlign = 'right';
+  g.fillText(`${tr(K.pass)}  ${pad(i + 1)}/${pad(DATA.experience.length)}`, 1010, 74); g.textAlign = 'left';
   g.fillStyle = '#141417'; g.font = '500 40px "Space Grotesk"';
   let role = tr(x.role); while (g.measureText(role).width > 950) role = role.slice(0, -2);
   g.fillText(role, 52, 140);
@@ -236,7 +236,7 @@ export function ticketArt(x, i, c = canvas(TICKET_W, TICKET_H)) {
   g.save(); g.translate((330 + 1000 - tw - 30) / 2, 245); g.rotate(Math.PI / 2); g.fillStyle = '#141417'; g.scale(2.2, 2.2);
   g.fill(new Path2D('M9 4v-2l-8-5V-8.5a1.5 1.5 0 0 0-3 0V-3l-8 5v2l8-2.5V7l-2 1.5V10l3.5-1 3.5 1V8.5L1 7V1.5z')); g.restore();
   L(tr(K.dates), tr(x.dates), 52, 390);
-  g.fillStyle = '#6b6b73'; g.font = '500 17px "IBM Plex Mono"'; g.fillText(tr(K.cls).toUpperCase(), 520, 390);
+  g.fillStyle = '#6b6b73'; g.font = '500 17px "Space Grotesk"'; g.fillText(tr(K.cls).toUpperCase(), 520, 390);
   g.font = '700 30px "Space Grotesk"'; const cls = tr(K.intern), cw = g.measureText(cls).width + 34;
   g.fillStyle = '#c6ff00'; g.beginPath(); g.roundRect(520, 405, cw, 50, 8); g.fill();
   g.fillStyle = '#0c0c0f'; g.fillText(cls, 537, 441);
@@ -308,7 +308,7 @@ export function uvArt() {
     if (hf > 0.5) { x.strokeRect(cx1 - w / 2 - 10, base - h - 14, w + 20, 14); x.strokeRect(cx1 - w / 2 - 6, base - h - 24, w + 12, 10); }
     else { x.beginPath(); x.moveTo(cx1 - w / 2, base - h); x.lineTo(cx1 - 4, base - h - 16); x.lineTo(cx1 + 6, base - h - 4); x.lineTo(cx1 + w / 2, base - h - 12); x.stroke(); }
   });
-  x.font = '600 13px "IBM Plex Mono"'; x.fillStyle = `rgba(${VIO},.85)`;
+  x.font = '500 13px "Space Grotesk"'; x.fillStyle = `rgba(${VIO},.85)`;
   x.fillText('CARTHAGE · 36.85N 10.33E · ABDELKADER AMMAR · GADOU8.ME · CARTHAGE · 36.85N 10.33E', 30, base + 14);
   // security fibres
   for (let i = 0; i < 110; i++) {

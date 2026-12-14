@@ -42,7 +42,7 @@ function pattern(k) {
   return c;
 }
 const getPattern = k => (patterns[k] ??= pattern(k));
-// the chapter word, big along the bottom, drawn once per chapter and shown brighter than the print
+// the chapter word, big along the bottom, drawn once per chapter: hidden ink, it only shows under the lamp
 let words = [];
 function word(k) {
   const W = innerWidth, H = viewH(), c = canvas(W, H), x = c.getContext('2d');
@@ -148,8 +148,6 @@ export function drawUV(k) {
   bx.clearRect(bx0, by0, BEND * 2, BEND * 2);
   bx.globalAlpha = 0.07 * fade; bx.drawImage(A, ox, oy);
   if (B) { bx.globalAlpha = 0.07 * (1 - fade); bx.drawImage(B, ox, oy); }
-  if (WORDS()[cur]) { bx.globalAlpha = 0.17 * fade; bx.drawImage(getWord(cur), ox * 0.5, oy * 0.5); }
-  if (B && WORDS()[prev]) { bx.globalAlpha = 0.17 * (1 - fade); bx.drawImage(getWord(prev), ox * 0.5, oy * 0.5); }
   bx.globalAlpha = 1; bx.lineWidth = 1; bx.strokeStyle = 'rgba(160,140,255,.08)';
   bx.save(); bx.beginPath(); bx.rect(bx0, by0, BEND * 2, BEND * 2); bx.clip();
   waves(bx, bx0, by0, bx0 + BEND * 2, by0 + BEND * 2, 0, 0, true);
@@ -161,6 +159,8 @@ export function drawUV(k) {
   sx.globalCompositeOperation = 'source-over'; sx.clearRect(0, 0, LR * 2, LR * 2);
   sx.globalAlpha = fade; sx.drawImage(A, ox - x0, oy - y0);
   if (B) { sx.globalAlpha = 1 - fade; sx.drawImage(B, ox - x0, oy - y0); }
+  if (WORDS()[cur]) { sx.globalAlpha = 0.6 * fade; sx.drawImage(getWord(cur), ox * 0.5 - x0, oy * 0.5 - y0); }
+  if (B && WORDS()[prev]) { sx.globalAlpha = 0.6 * (1 - fade); sx.drawImage(getWord(prev), ox * 0.5 - x0, oy * 0.5 - y0); }
   sx.globalAlpha = 1; sx.lineWidth = 1.2; sx.strokeStyle = 'rgba(190,170,255,.55)'; waves(sx, x0, y0, x0 + LR * 2, y0 + LR * 2, x0, y0, true);
   sx.globalCompositeOperation = 'destination-in';
   const g = sx.createRadialGradient(LR, LR, 0, LR, LR, LR);

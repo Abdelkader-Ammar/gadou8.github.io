@@ -72,7 +72,7 @@
     // the percentage, small, in the middle of the cover
     if (pct) {
       const cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cy = pts.reduce((s, q) => s + q[1], 0) / pts.length;
-      x.globalAlpha = alpha * 0.8; x.fillStyle = '#a1a1aa'; x.font = '500 11px "IBM Plex Mono", ui-monospace, monospace';
+      x.globalAlpha = alpha * 0.8; x.fillStyle = '#a1a1aa'; x.font = '500 11px "Space Grotesk", system-ui, sans-serif';
       x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(Math.round(p * 100)).padStart(3, '0'), cx, cy);
     }
     x.globalAlpha = 1;
@@ -108,7 +108,7 @@
     finished = true;
     if (!$('loader')) return;
     root.classList.add('err'); unlock();
-    $('ld-err').textContent = 'Could not load · ' + msg;
+    $('ld-err').textContent = 'Could not load: ' + msg;
   }
 
   window.loader = {

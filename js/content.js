@@ -35,14 +35,14 @@ export function renderContent() {
   $('cert-list').innerHTML = certs.map(e => `
     <li data-i="${e.i}">
       <span class="code">${esc(e.stamp.big)}</span>
-      <div><h4>${esc(e.title)}</h4><div class="org">${esc(e.org)} · ${T(`education.${e.i}.when`)}</div></div>
+      <div><h4>${esc(e.title)}</h4><div class="org">${esc(e.org)}, ${T(`education.${e.i}.when`)}</div></div>
     </li>`).join('');
 
   // 03: one card per flight on the horizontal track
   $('exp-track').innerHTML = DATA.experience.map((x, i, all) => `
     <article class="xcard card" data-i="${i}">
       ${T(`experience.${i}.role`, 'h2')}
-      <div class="when">${T(`experience.${i}.when`)} · ${esc(x.city)}</div>
+      <div class="when">${T(`experience.${i}.when`)}, ${esc(x.city[0] + x.city.slice(1).toLowerCase())}</div>
       ${T(`experience.${i}.text`, 'p', 'xtext')}
     </article>`).join('');
   $('exp-meter').innerHTML = DATA.experience.map(() => '<i></i>').join('');
@@ -68,7 +68,7 @@ export function renderContent() {
   const mailBtn = document.querySelector('#contact-btns a[href^="mailto:"]');
   if (mailBtn) mailBtn.addEventListener('click', () => {
     if (navigator.clipboard) navigator.clipboard.writeText(email).catch(() => {});
-    mailBtn.textContent = `${t('copy.contact.copied')} · ${email}`;
+    mailBtn.textContent = t('copy.contact.copied');
     clearTimeout(mailBtn._t);
     mailBtn._t = setTimeout(() => { mailBtn.textContent = t('copy.contact.email'); }, 2600);
   });
@@ -79,7 +79,13 @@ export function renderContent() {
 /** Writes every data-t text in the current language. */
 export function fillText() {
   document.querySelectorAll('[data-t]').forEach(el => {
-    el.textContent = t(el.dataset.t);
+    // *word* in DATA marks a keyword: written as <strong>, styled in base.css
+    el.textContent = '';
+    String(t(el.dataset.t)).split(/\*([^*]+)\*/).forEach((part, k) => {
+      if (!part) return;
+      if (k % 2) { const b = document.createElement('strong'); b.textContent = part; el.append(b); }
+      else el.append(part);
+    });
     delete el.dataset.split;   // headings are split into glyphs for their entrance (reveal.js): split again
   });
 }
