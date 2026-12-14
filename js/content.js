@@ -61,7 +61,7 @@ export function renderContent() {
   $('contact-btns').innerHTML = [
     email && `<a class="btn lime" href="mailto:${esc(email)}" data-t="copy.contact.email"></a>`,
     github && `<a class="btn${email ? '' : ' lime'}" href="${esc(github)}" target="_blank" rel="noopener">GitHub</a>`,
-    cv && `<a class="btn" href="${esc(cv)}" download data-t="copy.contact.cv"></a>`,
+    cv && `<a class="btn" id="cv-btn" href="${esc(tr(cv))}" download data-t="copy.contact.cv"></a>`,
   ].filter(Boolean).join('') + (email ? `<p class="mail">${esc(email)}</p>` : '');
 
   // mailto only works when a mail app is set up, so the button also copies the address and says so
@@ -88,4 +88,7 @@ export function fillText() {
     });
     delete el.dataset.split;   // headings are split into glyphs for their entrance (reveal.js): split again
   });
+  // the CV in the site's language
+  const cvBtn = document.getElementById('cv-btn');
+  if (cvBtn) cvBtn.href = tr(DATA.links.cv);
 }
