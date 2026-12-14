@@ -13,7 +13,7 @@ export const DATA = {
   links: {
     github: 'https://github.com/Abdelkader-Ammar',
     email: 'abdelkaderammar220@gmail.com',
-    cv: { en: 'assets/docs/Abdelkader_Ammar__CV.pdf?v=2', fr: 'assets/docs/Ammar_Abdelkader__CV.pdf?v=2' },   // the button follows the site's language
+    cv: { en: 'assets/docs/Abdelkader_Ammar__CV.pdf?v=3', fr: 'assets/docs/Ammar_Abdelkader__CV.pdf?v=2' },   // the button follows the site's language
   },
 
   // the chapter text and the small words around it
