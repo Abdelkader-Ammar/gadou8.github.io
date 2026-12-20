@@ -113,6 +113,8 @@ function setupSnap(track, dist, inkProjects) {
     inkProjects(o && o.matches('.proj') ? +o.dataset.i : -1);
   }
   ScrollTrigger.addEventListener('refresh', build);
+  // on the landing page the passport itself is the way in: a click or tap opens it
+  document.querySelector('.hero').addEventListener('click', () => { if (focused === 0) step(1); });
 
   const ease = t => 1 - Math.pow(1 - t, 4);   // starts at speed, lands softly: chained glides flow into each other
   let busy = false, goal = -1;                 // goal: index of the point the current glide is heading to

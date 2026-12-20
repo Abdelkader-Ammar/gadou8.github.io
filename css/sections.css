@@ -6,14 +6,12 @@
 .turn { height: 85vh; }
 
 /* cover */
-.hero { height: 100vh; height: 100svh; position: relative; }
+.hero { height: 100vh; height: 100svh; position: relative; cursor: pointer; }   /* clicking the passport opens it */
 .hero .cue { position: absolute; right: var(--gut); bottom: 5vh; display: flex; align-items: center; gap: 8px;
-  font: 500 11px var(--sans); letter-spacing: .24em; text-transform: uppercase; color: var(--mute); }
-.cue i { font-style: normal; letter-spacing: 0; animation: cue-nudge 2.4s ease-in-out infinite; }
-@keyframes cue-nudge { 0%, 60%, 100% { transform: translateY(0); } 75% { transform: translateY(4px); } }
+  font: 500 17px var(--sans); letter-spacing: .01em; color: var(--fg); }
+.cue i { font-style: normal; color: var(--mute); display: inline-block; }   /* nudged in time with the cover (js/invite.js) */
 .cue .touch { display: none; }
 @media (hover: none) { .cue .mouse { display: none; } .cue .touch { display: inline; } }
-@media (prefers-reduced-motion: reduce) { .cue i { animation: none; } }
 
 /* 01 holder, 05 observations */
 .chapter { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }

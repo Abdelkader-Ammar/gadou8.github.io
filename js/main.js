@@ -11,6 +11,7 @@ import { poseAt, setView, LAST } from './choreo.js';
 import { uv, lamp, drawUV, resizeUV, refreshUVWords } from './uv.js';
 import { lenis, turns, setupScroll } from './scroll.js';
 import { setupReveal, refreshReveals } from './reveal.js';
+import { invite, setupInvite } from './invite.js';
 
 const { gsap, ScrollTrigger } = window;
 const loader = window.loader;
@@ -83,6 +84,7 @@ loader.progress(0.5);
 const passport = await buildPassport(pages);
 setupScroll(pages);
 setupReveal();
+setupInvite();
 
 // warm the GPU before anything is shown: compile the shaders, then upload the textures a few per frame,
 // so the loader keeps animating and the first real frame doesn't stall
@@ -104,7 +106,7 @@ const touched = () => { lastInput = performance.now(); };
 lenis.on('scroll', touched);
 addEventListener('loader-out', touched, { once: true });
 
-let spread = 0, vel = 0, reprinted = false;   // reprinted: a page was printed again and must be shown
+let spread = 0, vel = 0, reprinted = false, lastLift = 0;   // reprinted: a page was printed again and must be shown
 const lastPose = new Float32Array(17);   // the world matrix and camera distance last drawn
 function poseChanged() {
   const e = world.matrixWorld.elements;
@@ -116,7 +118,8 @@ function poseChanged() {
 
 gsap.ticker.add(() => {
   spread = lerp(spread, turns.reduce((a, b) => a + b, 0), 0.12);
-  const { open, inked } = passport.update(spread), idle = 1 - open;
+  const { open, inked } = passport.update(spread, invite.lift), idle = 1 - open;
+  const lifted = invite.lift !== lastLift; lastLift = invite.lift;   // the cover peeking open on the landing page
   const P = poseAt(spread);
   // the idle float runs on its own clock, which pauses after 8 s without input (no GPU work while you read)
   const now = performance.now();
@@ -139,7 +142,7 @@ gsap.ticker.add(() => {
   UVU.uUvOn.value = uv.level;
 
   // draw only when something on screen changed: the passport moved, a stamp faded, or the lit lamp moved
-  if (poseChanged() || inked || reprinted || (lampMoved && uv.level > 0.002)) {
+  if (poseChanged() || inked || reprinted || lifted || (lampMoved && uv.level > 0.002)) {
     reprinted = false;
     renderer.render(scene, camera);
     watchFrameRate(now);

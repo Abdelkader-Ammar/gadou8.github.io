@@ -18,7 +18,7 @@ export const DATA = {
 
   // the chapter text and the small words around it
   copy: {
-    cue: { scroll: { en: 'Scroll', fr: 'Défiler' }, swipe: { en: 'Swipe', fr: 'Glisser' } },
+    cue: { scroll: { en: 'Scroll to open', fr: 'Défiler pour ouvrir' }, swipe: { en: 'Swipe to open', fr: 'Glisser pour ouvrir' } },
     holder: {
       title: { en: 'Identity', fr: 'Identité' },
       text: {

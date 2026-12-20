@@ -243,8 +243,8 @@ export async function buildPassport(pages) {
   }
   pages.stamps.forEach(st => stampOn(st.leaf, st.side, st.art, st.x, st.y, st.rot, st.scale, st.ink));
 
-  /** Pose the passport for spread position p (0 closed … 6 last spread). */
-  function update(p) {
+  /** Pose the passport for spread position p (0 closed … 6 last spread); lift raises the closed cover a little. */
+  function update(p, lift = 0) {
     const open = smooth(clamp(p));
     // the stacks: leaves leave the right block as they lift and join the left block as they land
     let gone = 0, landed = 0;
@@ -252,7 +252,7 @@ export async function buildPassport(pages) {
     const hR = STACK * (1 - gone / NLEAF), hL = STACK * landed / NLEAF;
 
     book.position.x = lerp(-CW / 2, 0, open);
-    coverPivot.rotation.y = -Math.PI * open;
+    coverPivot.rotation.y = -Math.PI * open - lift * (1 - open);
     spine.scale.x = 1 - 0.85 * open; spine.visible = open < 0.97;
     blockR.scale.z = Math.max(0.0001, hR); blockR.visible = hR > 0.0008;
     blockL.scale.z = Math.max(0.0001, hL); blockL.visible = hL > 0.0008 && open > 0.98;
