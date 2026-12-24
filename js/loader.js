@@ -101,24 +101,26 @@
       if (line > 0) return requestAnimationFrame(step);
       root.remove(); unlock();
     };
+    $('ld-err').textContent = '';
     requestAnimationFrame(step);
   }
 
-  function fail(msg) {
-    finished = true;
-    if (!$('loader')) return;
-    root.classList.add('err'); unlock();
-    $('ld-err').textContent = 'Could not load: ' + msg;
+  // a line of text at the bottom. The tracing goes on: if the rest still arrives, the site opens as usual
+  function say(msg, bad) {
+    if (finished) return;
+    $('ld-err').textContent = msg; $('ld-err').classList.toggle('bad', bad);
   }
+  const fail = () => say('Could not finish loading, refresh to try again', true);   // what went wrong is in the console
 
   window.loader = {
     progress: v => { target = Math.max(target, v); },
     done: () => { done = true; target = 1; },
-    fail,
   };
   requestAnimationFrame(frame);
 
-  addEventListener('error', e => fail(e.message || String(e.error)));
-  addEventListener('unhandledrejection', e => fail(String(e.reason && (e.reason.message || e.reason))));
-  setTimeout(() => { if ($('loader') && !finished) fail('still loading after 20 s, check the console (F12)'); }, 20000);
+  addEventListener('error', e => {   // capture: a script that never arrives reports to its own tag, not to the window
+    if (e.target === window || e.target.tagName === 'SCRIPT') fail();
+  }, true);
+  addEventListener('unhandledrejection', fail);
+  setTimeout(() => { if (!$('ld-err')?.textContent) say('Slow connection, still loading', false); }, 12000);
 })();
