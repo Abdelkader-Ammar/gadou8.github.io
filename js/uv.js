@@ -2,7 +2,7 @@
 // lamp passes over it. The switch (button or the U key) turns the lamp on with a fluorescent flicker,
 // and while it is on the lamp replaces the cursor. On touch screens the lamp follows the finger.
 import { SIDES } from './choreo.js';
-import { canvas, rand, lerp, viewH, isMobile } from './util.js';
+import { canvas, lerp, viewH, isMobile } from './util.js';
 import { DATA } from './data.js';
 import { tr } from './i18n.js';
 
@@ -64,7 +64,7 @@ export function resizeUV() {
 }
 
 /* ---------------- the switch ---------------- */
-export function setUV(on) {
+function setUV(on) {
   uv.on = on;
   document.documentElement.classList.toggle('uv-on', on);
   btn.classList.toggle('on', on); btn.setAttribute('aria-pressed', on); stateEl.textContent = on ? 'ON' : 'OFF';

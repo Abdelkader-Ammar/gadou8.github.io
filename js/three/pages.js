@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { DATA } from '../data.js';
 import { tr } from '../i18n.js';
-import { canvas } from '../util.js';
+import { canvas, isMobile } from '../util.js';
 import { PX, PY } from './dims.js';
 import { paper, endpaper, drawData, stampArt, departureArt } from './print.js';
 import { maxAniso } from './stage.js';
@@ -15,37 +15,39 @@ const EDU_SLOTS = [
 
 /** Ink on each education stamp, 0..1. scroll.js fades these in and out. */
 export const stamped = DATA.education.map(() => 0);
-/** Ink on each project's departure stamp, 0..1: the project you are locked on is fully inked. */
-export const projInk = DATA.projects.map(() => 1);
+/** Ink on each project's departure stamp, 0..1: the project you are on is fully inked (scroll.js), at first the first one. */
+export const projInk = DATA.projects.map((_, i) => i ? 0 : 1);
 
 const all = [];
 const H = DATA.print.headers;
-function page(draw) {
-  const c = canvas(PX, PY);
+// k: resolution, for a page that is read up close
+function page(draw, k = 1) {
+  const c = canvas(PX * k, PY * k);
   const p = { c, x: c.getContext('2d'), draw, tex: null };
+  p.x.scale(k, k);
   all.push(p);
   return p;
 }
 
 export async function buildPages(photo) {
-  const data = page(x => drawData(x, photo));
+  const data = page(x => drawData(x, photo), isMobile() ? 1 : 1.5);
 
   // pages print only the paper; the stamps are separate layers on top (three/passport.js), so they can
   // fade in and out without reprinting and re-uploading a whole page
-  const edu = [0, 1].map(k => page(x => paper(x, k ? 'R' : 'L', 1 + k, 2 + k, tr(H.entries))));
+  const edu = [0, 1].map(k => page(x => paper(x, k ? 'R' : 'L', 'visa', 2 + k, tr(H.entries))));
   // [leaf, side] each page sits on: edu 0 is the back of leaf 0, edu 1 the front of leaf 1
   const stamps = [];
   EDU_SLOTS.forEach((slots, k) => slots.forEach(([sx, sy, rot], j) => {
     const i = k * 3 + j;
     if (i >= DATA.education.length) return;
-    stamps.push({ leaf: k ? 1 : 0, side: k ? 'R' : 'L', art: stampArt(DATA.education[i].stamp, i), x: sx * PX, y: sy * PY, rot, scale: 0.82,
+    stamps.push({ leaf: k ? 1 : 0, side: k ? 'R' : 'L', art: () => stampArt(DATA.education[i].stamp, i), x: sx * PX, y: sy * PY, rot, scale: 0.82,
       ink: () => 0.97 * stamped[i] });
   }));
 
   // the flight pages stay blank: the boarding passes lie on them
-  const flight = [0, 1, 2, 3].map(k => page(x => paper(x, k % 2 ? 'R' : 'L', 2 + k % 2, 4 + k, 'VISAS')));
+  const flight = [0, 1, 2, 3].map(k => page(x => paper(x, k % 2 ? 'R' : 'L', 'visa', 4 + k, 'VISAS')));
 
-  const proj = [0, 1].map(k => page(x => paper(x, k ? 'R' : 'L', 3, 8 + k, tr(H.departures))));
+  const proj = [0, 1].map(k => page(x => paper(x, k ? 'R' : 'L', 'visa', 8 + k, tr(H.departures))));
   // proj 0 is the back of leaf 3, proj 1 the front of leaf 4
   // the stamps share the two pages, up to three each: [x, y, tilt] as fractions of the page, by how many sit on it
   const SLOTS = { 1: [[0.5, 0.45, -0.05]], 2: [[0.4, 0.3, -0.07], [0.6, 0.66, 0.09]], 3: [[0.4, 0.24, -0.07], [0.6, 0.51, 0.09], [0.42, 0.78, -0.04]] };
@@ -54,12 +56,12 @@ export async function buildPages(photo) {
     const k = i < perPage ? 0 : 1, j = i - k * perPage, on = k ? DATA.projects.length - perPage : perPage;
     if (!SLOTS[on]) return;
     const [sx, sy, rot] = SLOTS[on][j];
-    stamps.push({ leaf: k ? 4 : 3, side: k ? 'R' : 'L', art: departureArt(p, i), x: PX * sx, y: PY * sy, rot, scale: 1,
+    stamps.push({ leaf: k ? 4 : 3, side: k ? 'R' : 'L', art: () => departureArt(p, i), x: PX * sx, y: PY * sy, rot, scale: 1,
       ink: () => 0.95 * (0.18 + 0.82 * projInk[i]) });
   });
 
   const observations = page(x => {
-    paper(x, 'L', 0, 10, tr(H.observations));
+    paper(x, 'L', 'data', 10, tr(H.observations));
     x.strokeStyle = 'rgba(60,80,90,.25)'; x.lineWidth = 1.5;
     for (let y = 220; y < PY - 200; y += 74) { x.beginPath(); x.moveTo(84, y); x.lineTo(PX - 84, y); x.stroke(); }
     x.fillStyle = '#1f2f7a'; x.font = '500 46px "Caveat"';

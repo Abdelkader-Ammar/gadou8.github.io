@@ -1,4 +1,4 @@
-/* Loader (js/loader.js): a gold line traces the passport's outline, then the passport is inside it. */
+/* Loader (js/loader.js): a silver line traces the passport's outline, then the passport is inside it. */
 .loader { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
 #ld-bg { position: absolute; inset: 0; pointer-events: auto; background: radial-gradient(110% 80% at 34% 45%, #1c1e24 0%, #101115 45%, var(--bg) 75%); }
 #ld-line { position: absolute; inset: 0; width: 100%; height: 100%; }

@@ -63,13 +63,14 @@ export function setupScroll(pages) {
     ScrollTrigger.create({ trigger: el, start: 'top 85%', end: 'bottom 35%', scrub: true, onUpdate: s => { turns[k] = s.progress; } });
   });
 
-  // projects: the one you are locked on gets its departure stamp inked, the others fade back
-  let inked = null;
+  // projects: the one you are on gets its departure stamp inked, the others fade back. Away from the projects
+  // (-1) nothing changes: their pages are still turning in plain view, and ink doesn't change on its own
+  let inked = 0;
   const inkProjects = active => {
-    if (active === inked) return;        // nothing changes: no reprint
+    if (active === inked || active < 0) return;
     inked = active;
     gsap.to(projInk, {
-      ...Object.fromEntries(projInk.map((_, i) => [i, active < 0 || i === active ? 1 : 0])),
+      ...Object.fromEntries(projInk.map((_, i) => [i, i === active ? 1 : 0])),
       duration: 0.5, ease: 'power2.out', overwrite: 'auto',
     });
   };
@@ -83,6 +84,7 @@ export function setupScroll(pages) {
    or a strong flick) skims freely and lands on the nearest resting point when it stops. */
 function setupSnap(track, dist, inkProjects) {
   let points = [], owners = [];                // owners[i]: the block resting point i shows
+  const scrim = document.querySelector('.scrim');
   const build = () => {
     const vh = innerHeight, phone = isMobile(), pts = [[0, document.querySelector('.hero')]];
     const rest = el => {
@@ -109,9 +111,11 @@ function setupSnap(track, dist, inkProjects) {
     if (j === focused && !force) return;
     focused = j;
     document.documentElement.classList.toggle('at-cover', j === 0);
-    const o = owners[j];
-    inkProjects(o && o.matches('.proj') ? +o.dataset.i : -1);
+    const text = j > 0 && isMobile() && (owners[j].querySelector('.card') || owners[j]);
+    if (text) scrim.style.setProperty('--text', text.offsetHeight + 'px');   // the fade reaches as high as the text does
+    ink(j);
   }
+  function ink(j) { const o = owners[j]; inkProjects(o && o.matches('.proj') ? +o.dataset.i : -1); }
   ScrollTrigger.addEventListener('refresh', build);
   // on the landing page the passport itself is the way in: a click or tap opens it
   document.querySelector('.hero').addEventListener('click', () => { if (focused === 0) step(1); });
@@ -201,6 +205,7 @@ function setupSnap(track, dist, inkProjects) {
   // anything else that moves the page (scrollbar drag, links): settle on the nearest point
   let idle = null;
   lenis.on('scroll', () => {
+    if (!busy && points.length) ink(nearest(lenis.scroll));   // skimming or dragging: the stamp keeps up with the text
     if (busy || g.on || touch) return;
     clearTimeout(idle);
     idle = setTimeout(() => { if (!busy && !g.on && !touch && points.length) glideTo(nearest(lenis.scroll)); }, 220);

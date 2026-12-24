@@ -4,67 +4,76 @@ import { tr } from '../i18n.js';
 import { pad, rand, canvas } from '../util.js';
 import { PX, PY } from './dims.js';
 
-export const INKS = ['#2b2f8f', '#a3163c', '#1f6b3c', '#1b4aa3'];
+const INKS = ['#2b2f8f', '#a3163c', '#1f6b3c', '#1b4aa3'];
 
 /* ---------------- security background ---------------- */
-// a guilloché rosette centred on the page, over fine wavy lines
-function guilloche(tint, seed, dark) {
+// Printed like the real thing: line art only, in inks that melt from one colour to the next across the page.
+// tint: [left, middle, right] as r,g,b
+// heart: a small wheel in the middle; not on the visa pages, where it would run through a stamp's lettering
+function guilloche(tint, seed, strength, heart = true) {
   const c = canvas(PX, PY), x = c.getContext('2d'), r = rand(seed);
-  x.strokeStyle = tint; x.lineWidth = 1;
+  const inkAt = a => { const g = x.createLinearGradient(0, 0, PX, PY * 0.35); tint.forEach((t, i) => g.addColorStop(i / 2, `rgba(${t},${a * strength})`)); return g; };
   const cx = PX / 2, cy = PY / 2, f1 = 5 + Math.floor(r() * 4), f2 = 17 + Math.floor(r() * 8);
-  for (let k = 0; k < 64; k++) {
+  // a sea of fine waves, breathing in and out
+  x.strokeStyle = inkAt(0.5); x.lineWidth = 1.1;
+  for (let j = -30; j < PY + 30; j += 8.5) {
+    x.beginPath();
+    for (let i = 0; i <= PX; i += 8) { const yy = j + 9 * Math.sin(i * 0.012 + j * 0.011) + 3 * Math.sin(i * 0.034 - j * 0.02); i ? x.lineTo(i, yy) : x.moveTo(i, yy); }
+    x.stroke();
+  }
+  // the rosette, woven from two families of petals
+  x.lineWidth = 1.3;
+  for (let k = 0; k < 46; k++) {
+    x.strokeStyle = inkAt(k % 6 ? 0.42 : 0.75);
     x.beginPath();
     for (let t = 0; t <= Math.PI * 2 + 0.02; t += 0.012) {
-      const rr = 210 + k * 3.1 + 46 * Math.sin(f1 * t + k * 0.07) + 14 * Math.sin(f2 * t - k * 0.04);
+      const w = k % 2 ? 1 : -1, open = Math.min(1, k / 26), rr = 104 + k * 6.6 + 48 * open * Math.sin(f1 * t + w * k * 0.055) + 13 * open * Math.sin(f2 * t - w * k * 0.04);
       const px = cx + rr * Math.cos(t), py = cy + rr * Math.sin(t) * 1.08;
       t ? x.lineTo(px, py) : x.moveTo(px, py);
     }
     x.stroke();
   }
-  x.globalAlpha = dark ? 0.6 : 0.7;
-  for (let j = -20; j < PY + 20; j += 11) {
+  // its heart
+  x.lineWidth = 1.2; x.strokeStyle = inkAt(0.6);
+  for (let k = 0; heart && k < 18; k++) {
     x.beginPath();
-    for (let i = 0; i <= PX; i += 8) { const yy = j + 5 * Math.sin(i * 0.018 + j * 0.06); i ? x.lineTo(i, yy) : x.moveTo(i, yy); }
+    for (let t = 0; t <= Math.PI * 2 + 0.02; t += 0.02) { const rr = 60 + 42 * Math.sin(3 * t + k / 18 * Math.PI * 2); const a = t + k * 0.02, px = cx + rr * Math.cos(a), py = cy + rr * Math.sin(a); t ? x.lineTo(px, py) : x.moveTo(px, py); }
     x.stroke();
   }
   return c;
 }
-const G_PAGE = [guilloche('rgba(60,130,115,.2)', 3), guilloche('rgba(120,90,165,.18)', 7), guilloche('rgba(175,115,50,.17)', 11), guilloche('rgba(55,105,175,.18)', 19)];
-const G_END = guilloche('rgba(205,214,228,.085)', 23, true);
+const TEAL = '34,120,122', BLUE = '44,96,168';
+// One print for the whole passport, the same inks on every page. A left-hand page is a right-hand one in the mirror,
+// so the two halves of a spread match and their lines meet in the fold.
+const G_DATA = guilloche([TEAL, BLUE, TEAL], 3, 0.62), G_VISA = guilloche([TEAL, BLUE, TEAL], 11, 0.62, false);
+const G_END = guilloche(['170,190,225', '205,214,228', '150,175,215'], 23, 0.34);
 
 // side 'R' = right-hand page (binding on the canvas left), 'L' = left-hand page (binding on the right)
-const clipPage = (x, side, rad) => {
-  x.beginPath();
-  x.roundRect(0, 0, PX, PY, side === 'R' ? [0, rad, rad, 0] : [rad, 0, 0, rad]);
-  x.clip();
-};
 
 /* ---------------- paper ---------------- */
-// rounded outer corners, guilloché, fibres, gutter shading, microprint, header and folio. Cached per page.
+// guilloché, fibres, microprint, header and folio. Cached per page. print: 'data' or 'visa'
 const paperCache = new Map();
-export function paper(x, side, tint, folio, header) {
-  const key = [side, tint, folio, header].join('|');
+export function paper(x, side, print, folio, header) {
+  const key = [side, print, folio, header].join('|');
   if (!paperCache.has(key)) {
     const c = canvas(PX, PY);
-    paperRaw(c.getContext('2d'), side, tint, folio, header);
+    paperRaw(c.getContext('2d'), side, print, folio, header);
     paperCache.set(key, c);
   }
   x.clearRect(0, 0, PX, PY);
   x.drawImage(paperCache.get(key), 0, 0);
 }
-function paperRaw(x, side, tint, folio, header) {
-  x.save(); clipPage(x, side, 40);
-  x.fillStyle = '#ebe4d3'; x.fillRect(0, 0, PX, PY);
-  x.drawImage(G_PAGE[tint % G_PAGE.length], 0, 0);
+function paperRaw(x, side, print, folio, header) {
+  x.save();
+  x.fillStyle = '#e9eaea'; x.fillRect(0, 0, PX, PY);   // one flat stock: only the lines change colour
+  x.save(); if (side === 'L') { x.translate(PX, 0); x.scale(-1, 1); }
+  x.drawImage(print === 'data' ? G_DATA : G_VISA, 0, 0); x.restore();
   const r = rand(folio * 13 + 1);
-  for (let i = 0; i < 260; i++) {
-    x.strokeStyle = `rgba(${r() < 0.5 ? '90,120,160' : '170,80,90'},${0.05 + r() * 0.07})`; x.lineWidth = 0.8;
-    const px = r() * PX, py = r() * PY, a = r() * 6.3;
-    x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(a) * 9, py + Math.sin(a) * 9); x.stroke();
+  for (let i = 0; i < 70; i++) {   // security fibres mixed into the pulp, some lying deeper than others
+    x.strokeStyle = `rgba(${['60,90,170', '190,60,70', '60,140,90'][i % 3]},${0.12 + r() * 0.3})`; x.lineWidth = 1.3;
+    const px = r() * PX, py = r() * PY, a = r() * 6.3, l = 14 + r() * 16, b = a + (r() - 0.5) * 2.4;
+    x.beginPath(); x.moveTo(px, py); x.quadraticCurveTo(px + Math.cos(a) * l * 0.6, py + Math.sin(a) * l * 0.6, px + Math.cos(b) * l, py + Math.sin(b) * l); x.stroke();
   }
-  const gx = side === 'R' ? 0 : PX, g = x.createLinearGradient(gx, 0, side === 'R' ? 140 : PX - 140, 0);
-  g.addColorStop(0, 'rgba(60,50,30,.22)'); g.addColorStop(1, 'rgba(60,50,30,0)');
-  x.fillStyle = g; x.fillRect(0, 0, PX, PY);
   x.font = '500 9px "Space Grotesk"'; x.fillStyle = 'rgba(60,90,90,.45)';
   const micro = 'GADOU8ME·ABDELKADERAMMAR·'.repeat(12);
   x.fillText(micro, 60, 46); x.fillText(micro, 60, PY - 38);
@@ -78,8 +87,8 @@ function paperRaw(x, side, tint, folio, header) {
 // the dark endpapers glued inside the covers
 export function endpaper(x, side, lines) {
   x.clearRect(0, 0, PX, PY);
-  x.save(); clipPage(x, side, 40);
-  x.fillStyle = '#141821'; x.fillRect(0, 0, PX, PY); x.drawImage(G_END, 0, 0);
+  x.save();
+  x.fillStyle = '#171c26'; x.fillRect(0, 0, PX, PY); x.drawImage(G_END, 0, 0);
   x.fillStyle = 'rgba(222,228,238,.85)'; x.textAlign = 'center'; x.font = '500 22px "Space Grotesk"';
   lines.forEach((t, i) => x.fillText(t, PX / 2, PY * 0.82 + i * 36));
   x.restore(); x.textAlign = 'left';
@@ -88,7 +97,7 @@ export function endpaper(x, side, lines) {
 /* ---------------- the data page ---------------- */
 // printed landscape (the passport turns sideways to read it), with a clean photo and a real-format MRZ
 export function drawData(x, photo) {
-  paper(x, 'R', 0, 0, null);
+  paper(x, 'R', 'data', 0, null);
   const P = DATA.person, LW = PY, LH = PX;
   x.save(); x.translate(0, PY); x.rotate(-Math.PI / 2);
   const F = (label, value, px, py, size = 32) => {
@@ -206,6 +215,9 @@ export function departureArt(p, i) {
   return c;
 }
 
+/** Forget what was drawn, so the next print starts afresh (the fonts came in after the first one). */
+export function clearPrints() { [paperCache, stampCache, departureCache].forEach(m => m.clear()); }
+
 /* ---------------- boarding passes ---------------- */
 export const TICKET_W = 1400, TICKET_H = 566;
 const NOTCHES = [[1060, 0], [1060, TICKET_H]];
@@ -214,10 +226,7 @@ const NOTCHES = [[1060, 0], [1060, TICKET_H]];
 export function ticketArt(x, i, c = canvas(TICKET_W, TICKET_H)) {
   const W = TICKET_W, H = TICKET_H, g = c.getContext('2d'), K = DATA.print.ticket;
   g.clearRect(0, 0, W, H);
-  g.fillStyle = '#f2efe6'; g.beginPath(); g.roundRect(0, 0, W, H, 34); g.fill();
-  g.globalCompositeOperation = 'destination-out';
-  NOTCHES.forEach(([cx, cy]) => { g.beginPath(); g.arc(cx, cy, 22, 0, 7); g.fill(); });
-  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#f2efe6'; g.fillRect(0, 0, W, H);   // the mesh and ticketNotches cut it to shape
   const L = (label, value, px, py, sz = 34) => {
     g.fillStyle = '#6b6b73'; g.font = '500 17px "Space Grotesk"'; g.fillText(label.toUpperCase(), px, py);
     g.fillStyle = '#141417'; g.font = `700 ${sz}px "Space Grotesk"`; g.fillText(value, px, py + sz + 6);
@@ -250,13 +259,12 @@ export function ticketArt(x, i, c = canvas(TICKET_W, TICKET_H)) {
   return c;
 }
 
-// the ticket's outline (rounded corners, tear notches) as a mask for its plain back
-export function ticketOutline() {
+// the tear notches, as a mask that punches them out of the card (its corners are rounded in the mesh)
+export function ticketNotches() {
   const c = canvas(TICKET_W, TICKET_H), g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, TICKET_W, TICKET_H, 34); g.fill();
-  g.globalCompositeOperation = 'destination-out';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, TICKET_W, TICKET_H);
+  g.fillStyle = '#000';
   NOTCHES.forEach(([cx, cy]) => { g.beginPath(); g.arc(cx, cy, 22, 0, 7); g.fill(); });
-  g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#000'; g.fillRect(0, 0, TICKET_W, TICKET_H);
   return c;
 }
 

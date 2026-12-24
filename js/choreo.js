@@ -16,20 +16,22 @@ const FRAC = [0, 0.46, 0.46, 0.46, 0.46, 0.46, 0.46];
 
 // phones: the passport lives in the top of the screen, the text card below it.
 // w, h: what must fit (passport units, as seen on screen); area: share of the screen height it gets;
-// cy: where its centre sits, as a share of the screen height from the top.
+// cy: where its centre sits, as a share of the screen height from the top. rise: on a short screen (a phone with its
+// browser bars showing) the open book moves up under the language button, to leave the text its room.
 const PHONE = [
   { w: 1.2, h: 1.55, area: 0.8, cy: 0.44 },   // cover, alone on screen
   { w: 1.5, h: 0.95, area: 0.5, cy: 0.27 },   // data page close-up
-  { w: 1.85, h: 1.32, area: 0.5, cy: 0.27 },
+  { w: 1.85, h: 1.32, area: 0.5, cy: 0.27, rise: true },
   { w: 1.8, h: 0, area: 0.5, cy: 0.3 },       // boarding pass: frame its width, the top page may run off
   { w: 1.8, h: 0, area: 0.5, cy: 0.3 },
-  { w: 1.85, h: 1.32, area: 0.5, cy: 0.27 },
-  { w: 1.85, h: 1.32, area: 0.5, cy: 0.27 },
+  { w: 1.85, h: 1.32, area: 0.5, cy: 0.27, rise: true },
+  { w: 1.85, h: 1.32, area: 0.5, cy: 0.27, rise: true },
 ];
 
-const view = { w: innerWidth, h: innerHeight, t: Math.tan(13 * Math.PI / 180), mobile: isMobile() };
-export function setView(w, h, fov) {
-  Object.assign(view, { w, h, t: Math.tan(fov * Math.PI / 360), mobile: isMobile() });
+const view = { w: innerWidth, h: innerHeight, seen: innerHeight, t: Math.tan(13 * Math.PI / 180), mobile: isMobile() };
+/** seen: the height left between the browser's bars, when that is less than h. */
+export function setView(w, h, fov, seen = h) {
+  Object.assign(view, { w, h, seen, t: Math.tan(fov * Math.PI / 360), mobile: isMobile() });
 }
 
 /** Camera distance z, sideways offset x and vertical offset y for spread k. */
@@ -37,7 +39,8 @@ function frameFor(k) {
   const { t } = view, asp = view.w / view.h;
   if (view.mobile) {
     const f = PHONE[k], z = Math.max(f.w / (2 * t * asp * 0.94), f.h / (2 * t * f.area * 0.94));
-    return { x: 0, y: (0.5 - f.cy) * 2 * t * z, z };
+    const high = Math.min(f.cy, (56 + 0.27 * view.w) / view.h), cy = f.rise ? lerp(high, f.cy, clamp((view.seen - 640) / 200)) : f.cy;
+    return { x: 0, y: (0.5 - cy) * 2 * t * z, z };
   }
   const frac = FRAC[k];
   if (!frac) return { x: 0, y: 0, z: 3.75 };

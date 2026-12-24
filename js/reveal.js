@@ -1,5 +1,7 @@
 // Text entrances. Headings come in glyph by glyph, like a line being printed.
 // Body text rises into place (transform and opacity only, so it stays cheap).
+import { isMobile } from './util.js';
+
 const { gsap, ScrollTrigger } = window;
 
 const BODY = 'p, li, .org, .when, .chips span, .facts dt, .facts dd, .pf, .btn, .repo';
@@ -68,7 +70,9 @@ export function setupReveal() {
   // vertical chapters
   document.querySelectorAll('.chapter .col, .entry, .certs, .proj').forEach(el => {
     const r = revealer(el);
-    ScrollTrigger.create({ trigger: el, start: 'top 68%', end: 'bottom 32%', onEnter: r.in, onEnterBack: r.in, onLeave: r.out, onLeaveBack: r.out });
+    // on phones the first and last cards rest at the bottom of the screen: a short one never climbs to 68%
+    const start = () => (el.matches('.col') && isMobile() ? 'top 92%' : 'top 68%');
+    ScrollTrigger.create({ trigger: el, start, end: 'bottom 32%', onEnter: r.in, onEnterBack: r.in, onLeave: r.out, onLeaveBack: r.out });
   });
   // the horizontal track: the flight in the middle of the track is the one shown
   const flights = [...document.querySelectorAll('.xcard')].map(revealer);

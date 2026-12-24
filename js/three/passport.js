@@ -1,281 +1,319 @@
-// The passport itself: the Blender cover, the page blocks, the leaves that turn and bend,
-// and the boarding passes that lie on the leaves.
+// The passport itself: the cover, the two page blocks, the leaves that turn, the boarding passes tucked
+// between them and the stamps on them. Everything is posed from one number, the spread position.
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DATA } from '../data.js';
-import { canvas, smooth, clamp, lerp, isMobile } from '../util.js';
-import { CW, CT, PT, PW, PH, TOT, NLEAF, EPS, STACK, SEG, PX, PY } from './dims.js';
-import { book, maxAniso, STUDIO } from './stage.js';
+import { canvas, rand, smooth, clamp, lerp, isMobile } from '../util.js';
+import { CR, CT, PT, PW, PH, NLEAF, EPS, STACK, PX, PY, CW } from './dims.js';
+import { book, maxAniso } from './stage.js';
 import { texOf, reprintPages } from './pages.js';
-import { ticketArt, ticketOutline, uvArt, TICKET_W, TICKET_H } from './print.js';
+import { ticketArt, ticketNotches, uvArt, TICKET_W, TICKET_H } from './print.js';
+import { UVU, leather, paper, card, ink } from './materials.js';
+import { Cover } from './cover.js';
+import { Leaf, lie, sampler, restX, restZ, turnPages } from './paper.js';
 
-/* ---------------- UV ink ---------------- */
-// Every page material gets a hidden print that glows inside the lamp's circle while the UV light is on.
-export const UVU = {
-  uLamp: { value: new THREE.Vector2(-9999, -9999) },   // lamp position in device pixels
-  uUvR: { value: 300 },                                 // lamp radius in device pixels
-  uUvMap: { value: null },
-  uUvOn: { value: 0 },                                  // lamp brightness, 0..1
-};
+const ANISO = Math.min(8, maxAniso);
+const srgb = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t; };
 
-function pageMat(map, side) {
-  // a soft tint under the print: under the key light the paper otherwise renders almost pure white
-  const m = new THREE.MeshStandardMaterial({ map, side, roughness: 0.9, alphaTest: 0.5, color: new THREE.Color('#d6d2c8') });
-  m.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, UVU);
-    sh.fragmentShader = 'uniform vec2 uLamp;\nuniform float uUvR;\nuniform sampler2D uUvMap;\nuniform float uUvOn;\n' +
-      sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      {
-        float k = (1.0 - smoothstep(uUvR * 0.15, uUvR, distance(gl_FragCoord.xy, uLamp))) * uUvOn;
-        diffuseColor.rgb *= 1.0 - 0.8 * k;                                   // the paper goes dark violet
-        totalEmissiveRadiance += texture2D(uUvMap, vMapUv).rgb * k * 3.2     // and the hidden ink glows
-                               + vec3(0.06, 0.03, 0.16) * k;
-      }`);
+/* ---------------- flexible meshes ---------------- */
+// a grid of points on a leaf: rows * cols, each at [s, y] (distance from the binding, position along it)
+function sheetGrid(rows, cols, at, uvAt) {
+  const pts = [], uv = [], idx = [];
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const p = at(i / (cols - 1), j / (rows - 1), i, j);
+    pts.push(p); uv.push(...uvAt(p, i / (cols - 1), j / (rows - 1)));
+    if (i && j) { const a = (j - 1) * cols + i - 1, c = a + cols; idx.push(a, a + 1, c + 1, a, c + 1, c); }
+  }
+  const g = new THREE.BufferGeometry(), dyn = () => new THREE.BufferAttribute(new Float32Array(pts.length * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  g.setAttribute('position', dyn()); g.setAttribute('normal', dyn());
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx);
+  return { g, pts, S: sampler(pts), rows, cols };
+}
+/** Where the points of a grid are on its leaf, written to out. A grid may have a second layout, `in`, blended in by `tuck`. */
+let spare = new Float32Array(0);
+function place(G, leaf, h, out) {
+  const k = G.tuck || 0;
+  if (k < 1) leaf.points(G.S, h, out);
+  if (!k) return;
+  if (k === 1) return leaf.points(G.in.S, h, out);
+  if (spare.length < out.length) spare = new Float32Array(out.length);
+  leaf.points(G.in.S, h, spare);
+  for (let i = 0; i < out.length; i++) out[i] += (spare[i] - out[i]) * k;
+}
+/** Lay a grid on its leaf, resting height h. raise(k): how far point k stands off the paper. */
+function drape(G, leaf, h, raise) {
+  const { g, pts, rows, cols } = G, P = g.attributes.position.array, N = g.attributes.normal.array;
+  place(G, leaf, h, P);
+  normals(P, N, rows, cols);
+  if (raise) {
+    for (let k = 0; k < pts.length; k++) { const r = raise(k); P[k * 3] += N[k * 3] * r; P[k * 3 + 1] += N[k * 3 + 1] * r; P[k * 3 + 2] += N[k * 3 + 2] * r; }
+    normals(P, N, rows, cols);
+  }
+  g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+}
+function normals(P, N, rows, cols) {
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const a = (j * cols + Math.max(0, i - 1)) * 3, b = (j * cols + Math.min(cols - 1, i + 1)) * 3;
+    const c = (Math.max(0, j - 1) * cols + i) * 3, d = (Math.min(rows - 1, j + 1) * cols + i) * 3;
+    const ax = P[b] - P[a], ay = P[b + 1] - P[a + 1], az = P[b + 2] - P[a + 2], bx = P[d] - P[c], by = P[d + 1] - P[c + 1], bz = P[d + 2] - P[c + 2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.sqrt(x * x + y * y + z * z) || 1, k = (j * cols + i) * 3;
+    N[k] = x / l; N[k + 1] = y / l; N[k + 2] = z / l;
+  }
+}
+
+// a page: rounded outer corners cut in the mesh itself, points gathered in the gutter where it bends most
+const CORNER = [0, 0.0015, 0.005, 0.011, 0.02, CR];
+const pageRows = n => [...CORNER.map(d => -PH / 2 + d), ...Array.from({ length: n }, (_, i) => -PH / 2 + CR + (PH - 2 * CR) * (i + 1) / (n + 1)), ...CORNER.map(d => PH / 2 - d).reverse()];
+const pageReach = y => { const q = Math.abs(y) - (PH / 2 - CR); return q > 0 ? PW - CR + Math.sqrt(Math.max(0, CR * CR - q * q)) : PW; };
+// fine: for a page with a boarding pass on it, so that both follow the same bend closely and never cut through each other
+const pageGrid = fine => { const Y = pageRows(fine ? 33 : 17); return sheetGrid(Y.length, fine ? 48 : 36, (q, _, i, j) => [Math.pow(q, 1.45) * pageReach(Y[j]), Y[j]], ([s, y]) => [s / PW, y / PH + 0.5]); };
+
+/* ---------------- the page blocks ---------------- */
+// the cut edges of the pages you don't turn: a wall round the outline, its top following the open page
+function pageBlock(dir, mat) {
+  const line = [], w = PW - 0.003, h = PH / 2 - 0.0015, n = 26, r = CR;
+  for (let i = 0; i <= n; i++) line.push([Math.pow(i / n, 1.6) * (w - r), -h]);
+  for (let i = 1; i <= 6; i++) { const a = -Math.PI / 2 + i / 6 * Math.PI / 2; line.push([w - r + r * Math.cos(a), -h + r + r * Math.sin(a)]); }
+  for (let i = 1; i <= 12; i++) line.push([w, -h + r + (2 * h - 2 * r) * i / 12]);
+  for (let i = 1; i <= 6; i++) { const a = i / 6 * Math.PI / 2; line.push([w - r + r * Math.cos(a), h - r + r * Math.sin(a)]); }
+  for (let i = 1; i <= n; i++) line.push([Math.pow(1 - i / n, 1.6) * (w - r), h]);
+  const g = new THREE.BufferGeometry(), K = line.length, pos = new Float32Array(K * 6), nor = new Float32Array(K * 6), uv = new Float32Array(K * 4), idx = [];
+  let run = 0;
+  line.forEach(([s, y], k) => {
+    const [a, b] = [line[Math.max(0, k - 1)], line[Math.min(K - 1, k + 1)]], tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1;
+    if (k) run += Math.hypot(s - line[k - 1][0], y - line[k - 1][1]);
+    for (let m = 0; m < 2; m++) { const o = k * 2 + m; nor.set([dir * ty / l, -tx / l, 0], o * 3); uv.set([run * 1.1, m], o * 2); }
+    if (k) { const o = k * 2; idx.push(o - 2, o, o + 1, o - 2, o + 1, o - 1); }
+  });
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.receiveShadow = m.castShadow = true;
+  /** height: thickness of the block. Its sheets fan out at the edge as the stack bends into the gutter. */
+  m.stack = height => {
+    m.visible = height > 0.0008;
+    if (!m.visible) return;
+    line.forEach(([s, y], k) => {
+      pos.set([dir * s, y, CT, dir * Math.max(0, restX(s, CT + height)), y, restZ(s, y, CT + height)], k * 6);
+      uv[k * 4 + 3] = height / PT;
+    });
+    g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = true;
   };
   return m;
 }
-
-// the outward face of the front cover only, lifted a hair: the foil must not show on the inside of the cover
-function outerFace(g) {
-  const src = g.index ? g.toNonIndexed() : g, P = src.attributes.position, N = src.attributes.normal, U = src.attributes.uv;
-  const pos = [], nor = [], uv = [];
-  for (let t = 0; t < P.count; t += 3) {
-    if (N.getZ(t) + N.getZ(t + 1) + N.getZ(t + 2) < 2.4) continue;   // keep triangles facing out (+z)
-    for (let v = t; v < t + 3; v++) { pos.push(P.getX(v), P.getY(v), P.getZ(v) + 0.0004); nor.push(N.getX(v), N.getY(v), N.getZ(v)); uv.push(U.getX(v), U.getY(v)); }
+// the cut edge itself: a couple of dozen sheets, no two quite in line
+function edgeArt() {
+  const c = canvas(1024, 128), x = c.getContext('2d'), r = rand(5), n = 19;
+  x.fillStyle = '#8d8575'; x.fillRect(0, 0, 1024, 128);
+  for (let i = 0; i < n; i++) {
+    const y = i / n * 128, h = 128 / n, tone = 205 + r() * 34, a = r() * 9, b = 0.004 + r() * 0.01;
+    for (let px = 0; px < 1024; px += 4) {
+      const t = tone + 7 * Math.sin(px * 0.05 + a * 3) * Math.sin(px * b + a), g = h * (0.24 + 0.16 * Math.sin(px * b * 1.7 + a * 2));
+      x.fillStyle = `rgb(${t},${t * 0.965},${t * 0.885})`; x.fillRect(px, y + g * 0.5 + 0.5 * Math.sin(px * b + a), 4, h - g);
+    }
   }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return out;
-}
-
-const shadowy = m => { m.castShadow = true; m.receiveShadow = true; return m; };
-const receives = m => { m.receiveShadow = true; return m; };   // lies flat: casting would only cost a shadow pass
-const ANISO = Math.min(4, maxAniso);
-
-/* ---------------- bending leaves ---------------- */
-// A leaf is a strip of SEG segments hinged at the binding. theta is the turn angle (0 flat right,
-// PI flat left); the free edge lags behind the hinge so the page curls as it turns.
-function bend(L, theta, z0) {
-  if (L.th === theta && L.z0 === z0) return;
-  if (L.th === theta) {   // same curve, different height (the stacks grow and shrink): just slide it
-    const dz = z0 - L.z0;
-    L.z0 = z0;
-    shiftZ(L.g, dz);
-    L.riders.forEach(r => shiftZ(r.g, dz));
-    return;
-  }
-  L.th = theta; L.z0 = z0;
-  const pos = L.g.attributes.position, ds = PW / SEG, lag = 0.6 * Math.sin(theta) ** 2;
-  const X = [0], Z = [0], A = [];
-  let x = 0, z = 0;
-  for (let k = 0; k < SEG; k++) {
-    const s = (k + 0.5) * ds / PW, a = theta - lag * s * (1.2 - s * 0.4);
-    A.push(a); x += Math.cos(a) * ds; z += Math.sin(a) * ds; X.push(x); Z.push(z);
-  }
-  A.push(A[SEG - 1]);
-  for (let i = 0; i < pos.count; i++) { const k = Math.round(L.rest[i] / ds); pos.setX(i, X[k]); pos.setZ(i, Z[k] + z0); }
-  pos.needsUpdate = true; L.g.computeVertexNormals();
-  Object.assign(L, { X, Z, A });
-  L.riders.forEach(r => ride(L, r));
-}
-
-function shiftZ(g, dz) {
-  const arr = g.attributes.position.array;
-  for (let i = 2; i < arr.length; i += 3) arr[i] += dz;
-  g.attributes.position.needsUpdate = true;
-}
-
-// a flat object lying on a leaf follows its curve (s = distance from the binding, y = along the page)
-function ride(L, r) {
-  const pos = r.g.attributes.position, ds = PW / SEG;
-  for (let i = 0; i < pos.count; i++) {
-    const f = clamp(r.s[i], 0, PW) / ds, k = Math.min(SEG - 1, Math.floor(f)), t = f - k;
-    const X = lerp(L.X[k], L.X[k + 1], t), Z = lerp(L.Z[k], L.Z[k + 1], t), a = L.A[Math.min(SEG, Math.round(f))];
-    pos.setXYZ(i, X - Math.sin(a) * r.off, r.y[i], Z + L.z0 + Math.cos(a) * r.off);
-  }
-  pos.needsUpdate = true; r.g.computeVertexNormals(); r.g.computeBoundingSphere();
+  const t = srgb(new THREE.CanvasTexture(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
 }
 
 /* ---------------- build ---------------- */
 export async function buildPassport(pages) {
-  UVU.uUvMap.value = Object.assign(new THREE.CanvasTexture(uvArt()), { colorSpace: THREE.SRGBColorSpace });
+  UVU.uUvMap.value = srgb(new THREE.CanvasTexture(uvArt()));
 
-  // phones get the half-size cover textures
-  const dir = isMobile() ? 'assets/textures/sm/' : 'assets/textures/';
   const loader = new THREE.TextureLoader();
-  const tex = (file, srgb) => new Promise((ok, fail) => loader.load(dir + file, t => {
-    t.flipY = false; t.anisotropy = Math.min(8, maxAniso);
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    ok(t);
-  }, undefined, () => fail(new Error(file + ' failed to load'))));
-  const [gltf, color, normal, orm, backNormal, foil, coverUv] = await Promise.all([
-    new GLTFLoader().loadAsync('assets/models/passport.glb'),
-    tex('cover_color.jpg', true), tex('cover_normal.jpg'), tex('cover_orm.jpg'), tex('cover_back_normal.jpg'), tex('cover_foil.png'),
-    new Promise(ok => loader.load('assets/textures/cover_uv.jpg', t => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, () => ok(null))),
-  ]);
+  const tex = file => new Promise((ok, fail) => loader.load('assets/textures/' + file, t => { t.anisotropy = ANISO; ok(t); }, undefined, () => fail(new Error(file + ' failed to load'))));
+  const [grain, press, coverUv] = await Promise.all([tex('grain.jpg'), tex(isMobile() ? 'sm/press.jpg' : 'press.jpg'), tex('cover_uv.jpg').then(srgb)]);
+  grain.wrapS = grain.wrapT = THREE.RepeatWrapping;
 
-  // the GLB is Y-up; bring the meshes back to Blender's Z-up frame, binding at x = 0
-  const holder = new THREE.Group(); holder.rotation.x = Math.PI / 2; holder.add(gltf.scene); holder.updateMatrixWorld(true);
-  const geo = {};
-  gltf.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.translate(CW / 2, 0, 0); geo[o.name] = g; } });
+  /* the cover, with the endpapers glued inside it */
+  const endF = paper(texOf(pages.endFront), THREE.FrontSide, { dark: true });
+  const endB = paper(texOf(pages.endBack), THREE.FrontSide, { dark: true });
+  const cover = new Cover({ front: leather(grain, press, coverUv), rest: leather(grain), insideFront: endF, insideBack: endB });
+  book.add(cover.group);
 
-  /* covers: navy pebbled leather, with the silver foil as its own polished layer */
-  const leather = new THREE.MeshStandardMaterial({
-    map: color, normalMap: normal, normalScale: new THREE.Vector2(1, -1), roughnessMap: orm, roughness: 1, metalness: 0,
+  /* the page blocks */
+  const edges = edgeArt();
+  const blockMat = new THREE.MeshStandardMaterial({ map: edges, bumpMap: edges, bumpScale: 0.6, roughness: 0.9, side: THREE.DoubleSide, color: '#f4f1ea', emissiveMap: edges, emissive: '#ffffff', emissiveIntensity: 0.13 });   // light bounces between the sheets
+  const blockR = pageBlock(1, blockMat), blockL = pageBlock(-1, blockMat);
+  book.add(blockR, blockL);
+  // shut, the sheets fold round inside the spine: a half-round of page edges at the head and the tail
+  const foldGeo = new THREE.CircleGeometry(PT / 2, 20, Math.PI / 2, Math.PI), fuv = foldGeo.attributes.uv, fp = foldGeo.attributes.position;
+  for (let i = 0; i < fuv.count; i++) fuv.setXY(i, Math.atan2(fp.getY(i), -fp.getX(i)) * 0.03, 0.5 + 0.5 * Math.hypot(fp.getX(i), fp.getY(i)) / (PT / 2));
+  const folds = [-1, 1].map(s => {
+    const m = new THREE.Mesh(foldGeo, blockMat); m.rotation.x = Math.PI / 2; m.position.set(0.0005, s * (PH / 2 - 0.0015), CT + PT / 2);
+    book.add(m); return m;
   });
-  // under the UV lamp the cover's rosette and a ring of microtext fluoresce, like the print inside (desktop only)
-  if (coverUv) leather.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, UVU, { uCoverUv: { value: coverUv } });
-    sh.fragmentShader = 'uniform vec2 uLamp;\nuniform float uUvR;\nuniform float uUvOn;\nuniform sampler2D uCoverUv;\n' +
-      sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      {
-        float k = (1.0 - smoothstep(uUvR * 0.15, uUvR, distance(gl_FragCoord.xy, uLamp))) * uUvOn;
-        diffuseColor.rgb *= 1.0 - 0.55 * k;                                          // the leather darkens a little
-        totalEmissiveRadiance += texture2D(uCoverUv, vMapUv).rgb * k * 2.4 + vec3(0.03, 0.015, 0.08) * k;
-      }`);
-  };
-  const silver = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#f3f5f9'), metalness: 1, roughness: 0.1, envMap: STUDIO, envMapIntensity: 2.9,
-    emissive: new THREE.Color('#5a606b'), emissiveIntensity: 0.3,   // never reads as black in a dark corner of the studio
-    alphaMap: foil, alphaTest: 0.45, normalMap: normal, normalScale: new THREE.Vector2(0.4, -0.4),
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-  });
-  const plain = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#1c2a40'), normalMap: backNormal, normalScale: new THREE.Vector2(1, -1), roughness: 0.78,
-  });
-
-  // the silver stays plain until the UV lamp shines on it: then the letters and the chip light up violet
-  silver.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, UVU);
-    sh.fragmentShader = 'uniform vec2 uLamp;\nuniform float uUvR;\nuniform float uUvOn;\n' +
-      sh.fragmentShader.replace('#include <opaque_fragment>', `{
-        float k = (1.0 - smoothstep(uUvR * 0.1, uUvR, distance(gl_FragCoord.xy, uLamp))) * uUvOn;
-        outgoingLight = mix(outgoingLight, outgoingLight * vec3(0.9, 0.7, 1.5) + vec3(0.62, 0.42, 1.25), k);   // lit violet-white by the lamp
-      }
-      #include <opaque_fragment>`);
-  };
-
-  book.add(shadowy(new THREE.Mesh(geo.Back, plain)));
-  const spine = shadowy(new THREE.Mesh(geo.Spine || geo.Cylinder, plain)); book.add(spine);
-  const coverPivot = new THREE.Group(); coverPivot.position.set(0, 0, TOT / 2); book.add(coverPivot);
-  geo.Front.translate(0, 0, -TOT / 2);
-  coverPivot.add(shadowy(new THREE.Mesh(geo.Front, leather)), new THREE.Mesh(outerFace(geo.Front), silver));
-
-  /* endpapers glued inside the covers */
-  const endF = receives(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), pageMat(texOf(pages.endFront), THREE.FrontSide)));
-  endF.rotation.y = Math.PI; endF.position.set(PW / 2, 0, PT / 2 - 0.0008); coverPivot.add(endF);
-  const endB = receives(new THREE.Mesh(new THREE.PlaneGeometry(PW, PH), pageMat(texOf(pages.endBack), THREE.FrontSide)));
-  endB.position.set(PW / 2, 0, CT + 0.0006); book.add(endB);
-
-  /* page blocks: the paper you don't turn, one each side, rounded on the outer corners */
-  const shape = new THREE.Shape(), w = PW - 0.004, h = PH - 0.004, r = 0.034;
-  shape.moveTo(0, -h / 2); shape.lineTo(w - r, -h / 2); shape.quadraticCurveTo(w, -h / 2, w, -h / 2 + r);
-  shape.lineTo(w, h / 2 - r); shape.quadraticCurveTo(w, h / 2, w - r, h / 2); shape.lineTo(0, h / 2); shape.closePath();
-  const edges = (() => {   // fine lines on the edge of the block, one per sheet
-    const c = canvas(8, 128), x = c.getContext('2d');
-    x.fillStyle = '#ebe5d6'; x.fillRect(0, 0, 8, 128); x.fillStyle = 'rgba(80,70,50,.22)';
-    for (let y = 0; y < 128; y += 6) x.fillRect(0, y, 8, 1);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    return t;
-  })();
-  const blockGeo = new THREE.ExtrudeGeometry(shape, { depth: 1, bevelEnabled: false, curveSegments: 6 });
-  const blockMat = [
-    new THREE.MeshStandardMaterial({ color: '#e6dfcd', roughness: 0.95, side: THREE.DoubleSide }),
-    new THREE.MeshStandardMaterial({ map: edges, roughness: 0.92, side: THREE.DoubleSide }),
-  ];
-  const blockR = receives(new THREE.Mesh(blockGeo, blockMat)); blockR.position.z = CT; book.add(blockR);
-  const blockL = receives(new THREE.Mesh(blockGeo, blockMat)); blockL.position.z = CT; blockL.scale.x = -1; book.add(blockL);
 
   /* the leaves */
-  const leaves = pages.leaves.map(([front, back]) => {
-    const g = new THREE.PlaneGeometry(PW, PH, SEG, 1); g.translate(PW / 2, 0, 0);
-    const pos = g.attributes.position, rest = [];
-    for (let i = 0; i < pos.count; i++) rest.push(pos.getX(i));
-    const a = receives(new THREE.Mesh(g, pageMat(texOf(front), THREE.FrontSide)));
-    const b = receives(new THREE.Mesh(g, pageMat(texOf(back, true), THREE.BackSide)));
+  const leaves = pages.leaves.map(([front, back], i) => {
+    const G = pageGrid(i === 2 || i === 3), tf = texOf(front), tb = texOf(back, true);
+    // the data page is a laminated card: nothing shows through it, so the photo never ghosts onto its back
+    const a = new THREE.Mesh(G.g, paper(tf, THREE.FrontSide, i ? { behind: tb } : { holo: true }));
+    const b = new THREE.Mesh(G.g, paper(tb, THREE.BackSide, i ? { behind: tf } : {}));
+    a.castShadow = true; a.receiveShadow = b.receiveShadow = true;      // one of the two is enough to cast
     a.frustumCulled = b.frustumCulled = false;
     book.add(a, b);
-    return { g, rest, riders: [], th: -1, meshes: [a, b] };
+    // laminate is stiff, and a boarding pass stiffens the page it lies on
+    return Object.assign(new Leaf(i === 0 ? 2.2 : i === 2 || i === 3 ? 2.6 : 1), { G, front: a, back: b, riders: [], h: 0, turn: 0 });
   });
 
-  /* boarding passes: longer than the passport is tall, so both ends stick out */
+  /* boarding passes: longer than the passport is tall, so both ends stick out, until their page has turned: then only
+     blank backs would show behind the next pages, so the ends draw in behind the paper as it goes over (tuck) */
   const TL = 1.56, TWD = TL * TICKET_H / TICKET_W;
   const ON = [[2, 0.44, 0.035], [3, 0.47, -0.05]];   // [leaf, centre distance from the binding, tilt]
-  const outline = new THREE.CanvasTexture(ticketOutline());
-  const tickets = [];
-  DATA.experience.slice(0, ON.length).forEach((flight, i) => {
-    const t = new THREE.CanvasTexture(ticketArt(flight, i));
-    tickets.push({ t, flight, i }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
-    const g = new THREE.PlaneGeometry(TL, TWD, 28, 40);   // fine across the page so it follows the curl instead of cutting through it
-    const [leaf, sc, rot] = ON[i], P = g.attributes.position, s = [], y = [];
-    for (let k = 0; k < P.count; k++) {
-      const s0 = -P.getY(k), y0 = P.getX(k);             // long side along the page, top of the art toward the binding
-      s.push(sc + s0 * Math.cos(rot) - y0 * Math.sin(rot)); y.push(s0 * Math.sin(rot) + y0 * Math.cos(rot));
-    }
-    const front = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: t, color: '#d2d0cb', roughness: 0.8, envMapIntensity: 0.6, alphaTest: 0.5 }));
-    const backSide = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#cfcbc2', roughness: 0.8, envMapIntensity: 0.6, side: THREE.BackSide, alphaMap: outline, alphaTest: 0.5 }));
-    front.receiveShadow = backSide.receiveShadow = true;         // no shadow casting: it would stripe the page it lies on
-    front.frustumCulled = backSide.frustumCulled = false;
-    book.add(front, backSide);
-    leaves[leaf].riders.push({ g, s, y, off: 0.0005 });
+  const TUCKED = 0.74;                               // length of a tucked pass, as a part of the whole
+  const notches = new THREE.CanvasTexture(ticketNotches()); notches.anisotropy = ANISO;
+  const tickets = DATA.experience.slice(0, ON.length).map((flight, i) => {
+    const t = srgb(new THREE.CanvasTexture(ticketArt(flight, i)));
+    const [leaf, sc, rot] = ON[i], L = leaves[leaf], bow = [], tucked = [];
+    // long side along the page, top of the art toward the binding
+    // the corners are rounded in the mesh (the mask only punches the tear notches)
+    const R = 34 / TICKET_W * TL, round = Array.from({ length: 9 }, (_, k) => (1 - Math.cos(k / 8 * Math.PI / 2)) * R / TWD), rows = [...round, ...Array.from({ length: 19 }, (_, k) => lerp(R / TWD, 1 - R / TWD, (k + 1) / 20)), ...round.map(d => 1 - d).reverse()];
+    const G = sheetGrid(rows.length, 48, (q, _, __, j) => {
+      const v = rows[j], c = Math.max(0, R - Math.min(v, 1 - v) * TWD), trim = R - Math.sqrt(R * R - c * c);
+      const s0 = (0.5 - v) * TWD, y0 = (q - 0.5) * (TL - 2 * trim), a = Math.abs(y0) / (TL / 2), b = Math.abs(s0) / (TWD / 2);
+      // card that has been in a pocket: the corners spring up off the page, and the ends that stick out of a shut passport sag
+      bow.push([0.0015 + 0.02 * a ** 3 + 0.007 * b * b * (0.4 + a) + 0.0025 * (1 + Math.sin(y0 * 4 + i * 2)), Math.abs(y0)]);
+      const on = y => [sc + s0 * Math.cos(rot) - y * Math.sin(rot), s0 * Math.sin(rot) + y * Math.cos(rot)];
+      tucked.push(on(y0 * TUCKED));
+      return [...on(y0), y0 / TL + 0.5, v];
+    }, p => [p[2], p[3]]);
+    G.in = { pts: tucked, S: sampler(tucked) }; G.tuck = 0;
+    const front = new THREE.Mesh(G.g, card(notches, { map: t, color: '#faf8f3' }));
+    const back = new THREE.Mesh(G.g, card(notches, { color: '#d9d4c8', roughness: 0.75, side: THREE.BackSide }));
+    front.castShadow = front.receiveShadow = back.receiveShadow = true; front.frustumCulled = back.frustumCulled = false;
+    book.add(front, back);
+    const sag = y => { const past = Math.max(0, y * (1 - (1 - TUCKED) * G.tuck) - PH / 2) / (TL / 2 - PH / 2); return -0.022 * past * past * (i ? 1 : 0.55); };
+    const ticket = { t, flight, i, leaf, G, shown: 0 };
+    L.load = 0.0045;
+    L.riders.push({ G, raise: k => 0.0006 + 0.0016 * (1 - L.flat) + 0.006 * G.tuck * (1 - G.tuck) + lerp(sag(bow[k][1]), bow[k][0], ticket.shown) });
+    return ticket;
   });
 
-  /* stamps: each one is a small mesh riding its page, so fading it never reprints the page */
-  const inks = [];
-  function stampOn(leaf, side, art, cx, cy, rot, scale, ink) {
-    const t = new THREE.CanvasTexture(art); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
-    const g = new THREE.PlaneGeometry(1, 1, 8, 8), P = g.attributes.position, s = [], y = [];
-    const w = art.width * scale, h = art.height * scale, c = Math.cos(rot), sn = Math.sin(rot);
-    for (let k = 0; k < P.count; k++) {
-      const lx = P.getX(k) * w, ly = -P.getY(k) * h;                        // stamp-local, canvas pixels (y down)
-      const X = cx + lx * c - ly * sn, Y = cy + lx * sn + ly * c;            // where it lands on the page canvas
-      s.push(side === 'R' ? X / PX * PW : (1 - X / PX) * PW); y.push((0.5 - Y / PY) * PH);
+  /* stamps: ink on the page itself. Each one draws the page's own triangles once more, only those it covers, so it lies
+     exactly in the paper: it can't sink in, float, or show through the page above. Fading one never reprints the page */
+  const inks = pages.stamps.map(({ leaf, side, art: draw, x: cx, y: cy, rot, scale, ink: level }) => {
+    const art = draw(), t = new THREE.CanvasTexture(art); t.anisotropy = ANISO;
+    const w = art.width * scale, h = art.height * scale, c = Math.cos(rot), sn = Math.sin(rot), L = leaves[leaf], page = L.G.g;
+    // where each point of the page falls on the stamp, 0..1 across it (y down on the page canvas, up in the texture)
+    const uv = Float32Array.from(L.G.pts.flatMap(([s, y]) => {
+      const X = (side === 'R' ? s / PW : 1 - s / PW) * PX - cx, Y = (0.5 - y / PH) * PY - cy;
+      return [(X * c + Y * sn) / w + 0.5, 0.5 - (Y * c - X * sn) / h];
+    }));
+    const all = page.index.array, covered = [];
+    for (let k = 0; k < all.length; k += 3) {
+      const tri = [all[k], all[k + 1], all[k + 2]], misses = m => tri.every(i => uv[i * 2 + m] < 0) || tri.every(i => uv[i * 2 + m] > 1);
+      if (!misses(0) && !misses(1)) covered.push(...tri);
     }
-    const mat = new THREE.MeshStandardMaterial({
-      map: t, transparent: true, opacity: 0, depthWrite: false, roughness: 0.9, side: THREE.DoubleSide,
-    });
-    const m = receives(new THREE.Mesh(g, mat)); m.frustumCulled = false; m.visible = false;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', page.attributes.position); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(covered);
+    const mat = ink(t, side === 'R' ? THREE.FrontSide : THREE.BackSide), m = new THREE.Mesh(g, mat);
+    m.frustumCulled = false; m.visible = false; m.renderOrder = 1;
     book.add(m);
-    leaves[leaf].riders.push({ g, s, y, off: side === 'R' ? 0.0007 : -0.0007 });
-    inks.push({ m, mat, ink, last: -1, L: leaves[leaf], side, up: null });
-  }
-  pages.stamps.forEach(st => stampOn(st.leaf, st.side, st.art, st.x, st.y, st.rot, st.scale, st.ink));
+    return { m, mat, t, draw, level, last: -1, L, up: null };
+  });
 
-  /** Pose the passport for spread position p (0 closed … 6 last spread); lift raises the closed cover a little. */
-  function update(p, lift = 0) {
-    const open = smooth(clamp(p));
-    // the stacks: leaves leave the right block as they lift and join the left block as they land
+  /* ---------------- posing ---------------- */
+  // The passport follows the scroll like a thing with weight: it never jumps, the cover takes its time, and it
+  // can't shut faster than the pages under it fall back. So `at`, where it really is, may trail the scroll a moment.
+  const FOLLOW = 13, APART = 0.5;                  // 1/s · radians between two pages in the air
+  const COVER_SPEED = 2.1, COVER_FORCE = 30;       // covers per second, and per second²
+  const unsmooth = y => 0.5 - Math.sin(Math.asin(1 - 2 * clamp(y)) / 3);
+  let at = 0, speed = 0, lastStack = '', clock = performance.now();
+  function follow(target, dt) {
+    if (Math.abs(target - at) < 2e-4 && Math.abs(speed) < 2e-3) { at = target; speed = 0; return; }
+    const x = at - target, c = speed + FOLLOW * x, e = Math.exp(-FOLLOW * dt);
+    let next = target + (x + c * dt) * e, v = (speed - FOLLOW * c * dt) * e;
+    if (Math.min(at, next) < 1) next = clamp(next, at - COVER_SPEED * dt, at + COVER_SPEED * dt);
+    // the page standing highest holds the cover up
+    const top = Math.max(...leaves.map(L => L.loft()));
+    const held = top > 0.004 ? unsmooth((top + 0.3 * Math.min(1, top * 3)) / Math.PI) : 0;
+    if (next < at && held) next = Math.max(next, at - Math.max(0, at - held) * Math.min(1, dt * 12));   // it eases down onto it
+    if (Math.min(at, next) < 1) {   // the cover has weight: it slows down before it turns back
+      const was = clamp(speed, -COVER_SPEED, COVER_SPEED);
+      v = clamp((next - at) / dt, was - COVER_FORCE * dt, was + COVER_FORCE * dt);
+      next = Math.max(0, at + v * dt);
+    }
+    at = next; speed = v;
+  }
+
+  /** Pose the passport for spread position target (0 closed … 6 last spread); lift raises the closed cover a little.
+      The pages are physical, so they keep moving a moment after the scroll stops: moving says there is more to draw. */
+  function update(target, lift = 0) {
+    const now = performance.now(), dt = clamp((now - clock) / 1000, 0.001, 0.0336); clock = now;   // below 30 fps time runs a little slow, so pages never skip through each other
+    follow(target, dt);
+    const p = at, open = smooth(clamp(p)), phi = open * Math.PI;
+    // the stacks: a leaf leaves the right block as it lifts and joins the left block as it lands
     let gone = 0, landed = 0;
-    for (let i = 0; i < NLEAF; i++) { const u = clamp(p - 1 - i); gone += Math.min(1, u / 0.12); landed += Math.max(0, (u - 0.88) / 0.12); }
+    leaves.forEach(L => { const t = L.hand / Math.PI; gone += Math.min(1, t / 0.12); landed += Math.max(0, (t - 0.88) / 0.12); });
     const hR = STACK * (1 - gone / NLEAF), hL = STACK * landed / NLEAF;
+    const stack = `${hR.toFixed(6)} ${hL.toFixed(6)} ${open.toFixed(6)}`, restack = stack !== lastStack;
+    lastStack = stack;
 
     book.position.x = lerp(-CW / 2, 0, open);
-    coverPivot.rotation.y = -Math.PI * open - lift * (1 - open);
-    spine.scale.x = 1 - 0.85 * open; spine.visible = open < 0.97;
-    blockR.scale.z = Math.max(0.0001, hR); blockR.visible = hR > 0.0008;
-    blockL.scale.z = Math.max(0.0001, hL); blockL.visible = hL > 0.0008 && open > 0.98;
+    // at rest the cover never quite shuts: paper pushes back
+    const moved = cover.pose(phi, 0.03 * (1 - open) + lift * (1 - open));
+    lie.open = open; lie.bind = CT + 0.004 + 0.5 * Math.min(hL, hR);
+    if (restack) {
+      blockR.stack(hR); blockL.stack(open > 0.98 ? hL : 0);
+      folds.forEach(f => { f.visible = open < 0.9; f.scale.x = 1 - open; });
+    }
+
+    /* the leaves: each hand keeps a little behind the one before it, whichever way they go */
     leaves.forEach((L, i) => {
-      const th = smooth(clamp(p - 1 - i)) * Math.PI;
-      bend(L, th, lerp(CT + hR + (NLEAF - i) * EPS, CT + hL + (i + 1) * EPS, th / Math.PI));
-      const turning = th > 0.002 && th < Math.PI - 0.002;   // only a page in the air casts a shadow
-      L.meshes[0].castShadow = L.meshes[1].castShadow = turning;
+      const want = clamp(p - 1 - i) * Math.PI, before = leaves[i - 1], after = leaves[i + 1];
+      const most = !before || before.hand > Math.PI - 0.02 ? Math.PI : Math.max(L.hand, before.hand - APART);
+      const least = !after || after.hand < 0.02 ? 0 : Math.min(L.hand, after.hand + APART);
+      L.goal = clamp(want, least, most);
+      L.hR = CT + hR + (NLEAF - i) * EPS; L.hL = CT + hL + (i + 1) * EPS;
+      L.under = (L.goal > Math.PI / 2 ? before : after) || null;
     });
+    const live = turnPages(leaves, dt, open < 0.999 ? cover.line : null);
+    leaves.forEach(L => {
+      L.live = live.includes(L);
+      L.h = L.side > 0 ? L.hR : L.hL;
+      L.turn = L.awake ? L.angle() : L.side > 0 ? 0 : Math.PI;
+    });
+    const moving = live.length > 0 || at !== target;
+    const inAir = leaves.filter(L => L.awake), first = inAir[0], last = inAir[inAir.length - 1];
+    const topR = leaves.find(L => !L.awake && L.side > 0), topL = leaves.findLast(L => !L.awake && L.side < 0);
+    leaves.forEach((L, i) => {
+      const seen = L.awake || L === topR || L === topL;                  // the rest are buried in the stacks
+      if (seen && !L.front.visible) L.dirty = true;                      // it was buried: its shape is from the last time it showed
+      L.front.visible = L.back.visible = seen;
+      const flat = L.awake ? 0 : 1, f = L.front.material.sheet, b = L.back.material.sheet;
+      f.air.value = b.air.value = 1 - L.flat; f.gutter.value = b.gutter.value = open;
+      // the sheet hanging over each page, for the shade under it
+      f.wedge.value = L.awake ? Math.PI - L.turn : L === topR ? (last ? last.turn : Math.max(0.03, p < 1 ? phi + lift : Math.PI)) : Math.PI;
+      b.wedge.value = L.awake ? L.turn : flat && first ? Math.PI - first.turn : Math.PI;
+      const pass = tickets.find(t => t.leaf === i);
+      if (pass) {   // it springs up as the page above turns away from its own, and is pressed flat again as they meet
+        const shown = smooth(clamp((leaves[i - 1].turn - L.turn - 1.05) / 1.9));
+        const tuck = smooth(clamp((L.turn - 1.5) / 1.1));
+        if (Math.abs(shown - pass.shown) > 1e-4 || tuck !== pass.G.tuck) { pass.shown = shown; pass.G.tuck = tuck; L.dirty = true; }
+      }
+      if (!(L.live || L.dirty || restack)) return;
+      L.dirty = false;
+      if (seen) drape(L.G, L, L.h);
+      L.riders.forEach(r => drape(r.G, L, L.h, r.raise));
+    });
+    endF.sheet.wedge.value = p < 1 ? Math.max(0.03, phi + lift) : first ? Math.PI - first.turn : Math.PI;
+    endB.sheet.wedge.value = last ? last.turn : Math.PI;
+    endF.sheet.gutter.value = endB.sheet.gutter.value = open;
+
     // stamp ink: an opacity per stamp; report a change so the frame gets drawn
     let inked = false;
     inks.forEach(k => {
-      // a stamp shows only while its side of the page faces up (front before the turn, back after)
-      const up = k.side === 'R' ? k.L.th < Math.PI / 2 : k.L.th > Math.PI / 2;
-      const v = Math.round(k.ink() * 1000) / 1000;
+      // it is on the paper all the time; the page bends, so what faces away is hidden bit by bit (one-sided, see ink())
+      const up = k.L.front.visible;
+      const v = Math.round(k.level() * 1000) / 1000;
       if (v === k.last && up === k.up) return;
-      k.last = v; k.up = up; k.mat.opacity = v; k.m.visible = up && v > 0.005; inked = true;
+      k.last = v; k.up = up; k.mat.uniforms.opacity.value = v; k.m.visible = up && v > 0.005; inked = true;
     });
-    return { open, inked };
+    return { at, open, inked, moving: moving || moved || restack };
   }
 
-  /** Prints the pages and the boarding passes again in the current language. */
+  /** Prints everything again, in place: after a language switch, or when the fonts arrive late. */
   async function reprint(onPage) {
+    inks.forEach(({ t, draw }) => { const art = draw(); if (art !== t.image) { t.image = art; t.needsUpdate = true; } });
     tickets.forEach(({ t, flight, i }) => { ticketArt(flight, i, t.image); t.needsUpdate = true; });
     await reprintPages(onPage);
   }

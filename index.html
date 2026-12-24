@@ -48,14 +48,12 @@
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=9">
   <link rel="manifest" href="site.webmanifest">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Space+Grotesk:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="css/base.css?v=202612202029">
-  <link rel="stylesheet" href="css/loader.css?v=202612202029">
-  <link rel="stylesheet" href="css/uv.css?v=202612202029">
-  <link rel="stylesheet" href="css/sections.css?v=202612202029">
-  <link rel="stylesheet" href="css/mobile.css?v=202612202029">
+  <link rel="preload" href="assets/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css?v=202612241518">
+  <link rel="stylesheet" href="css/loader.css?v=202612241518">
+  <link rel="stylesheet" href="css/uv.css?v=202612241518">
+  <link rel="stylesheet" href="css/sections.css?v=202612241518">
+  <link rel="stylesheet" href="css/mobile.css?v=202612241518">
 
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
@@ -64,27 +62,29 @@
 {
   "imports": {
     "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
-    "./js/choreo.js": "./js/choreo.js?v=202612202029",
-    "./js/content.js": "./js/content.js?v=202612202029",
-    "./js/data.js": "./js/data.js?v=202612202029",
-    "./js/i18n.js": "./js/i18n.js?v=202612202029",
-    "./js/invite.js": "./js/invite.js?v=202612202029",
-    "./js/langswitch.js": "./js/langswitch.js?v=202612202029",
-    "./js/main.js": "./js/main.js?v=202612202029",
-    "./js/reveal.js": "./js/reveal.js?v=202612202029",
-    "./js/scroll.js": "./js/scroll.js?v=202612202029",
-    "./js/util.js": "./js/util.js?v=202612202029",
-    "./js/uv.js": "./js/uv.js?v=202612202029",
-    "./js/three/dims.js": "./js/three/dims.js?v=202612202029",
-    "./js/three/pages.js": "./js/three/pages.js?v=202612202029",
-    "./js/three/passport.js": "./js/three/passport.js?v=202612202029",
-    "./js/three/print.js": "./js/three/print.js?v=202612202029",
-    "./js/three/stage.js": "./js/three/stage.js?v=202612202029"
+    "./js/choreo.js": "./js/choreo.js?v=202612241518",
+    "./js/content.js": "./js/content.js?v=202612241518",
+    "./js/data.js": "./js/data.js?v=202612241518",
+    "./js/i18n.js": "./js/i18n.js?v=202612241518",
+    "./js/invite.js": "./js/invite.js?v=202612241518",
+    "./js/langswitch.js": "./js/langswitch.js?v=202612241518",
+    "./js/main.js": "./js/main.js?v=202612241518",
+    "./js/reveal.js": "./js/reveal.js?v=202612241518",
+    "./js/scroll.js": "./js/scroll.js?v=202612241518",
+    "./js/util.js": "./js/util.js?v=202612241518",
+    "./js/uv.js": "./js/uv.js?v=202612241518",
+    "./js/three/cover.js": "./js/three/cover.js?v=202612241518",
+    "./js/three/dims.js": "./js/three/dims.js?v=202612241518",
+    "./js/three/materials.js": "./js/three/materials.js?v=202612241518",
+    "./js/three/pages.js": "./js/three/pages.js?v=202612241518",
+    "./js/three/paper.js": "./js/three/paper.js?v=202612241518",
+    "./js/three/passport.js": "./js/three/passport.js?v=202612241518",
+    "./js/three/print.js": "./js/three/print.js?v=202612241518",
+    "./js/three/stage.js": "./js/three/stage.js?v=202612241518"
   }
 }
   </script>
-  <script type="module" src="js/main.js?v=202612202029"></script>
+  <script type="module" src="js/main.js?v=202612241518"></script>
 </head>
 <body>
   <canvas id="uv" aria-hidden="true"></canvas>
@@ -105,7 +105,7 @@
     <div id="ld-bg"><span id="ld-err"></span></div>
     <canvas id="ld-line" aria-hidden="true"></canvas>
   </div>
-  <script src="js/loader.js?v=202612202029"></script>
+  <script src="js/loader.js?v=202612241518"></script>
 
   <div class="scrim" aria-hidden="true"></div>
 

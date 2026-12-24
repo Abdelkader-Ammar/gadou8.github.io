@@ -1,4 +1,7 @@
 /* Tokens, reset and the type every chapter shares. Palette from the GitHub access badge. */
+/* the site's own copies, so the passport never has to print in a stand-in font: Space Grotesk, and Caveat for handwriting */
+@font-face { font-family: 'Space Grotesk'; src: url('../assets/fonts/space-grotesk.woff2') format('woff2'); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: 'Caveat'; src: url('../assets/fonts/caveat.woff2') format('woff2'); font-weight: 500; font-display: block; }
 /* OCR-B prints the machine-readable lines of the data page only, as on a real passport (subset to A-Z, 0-9 and <) */
 @font-face { font-family: 'OCR-B'; src: url('../assets/fonts/ocrb-mrz.woff2') format('woff2'); font-display: block; }
 
@@ -26,8 +29,7 @@ body {
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
 
-/* the two fixed canvases behind the text: the UV print and the WebGL passport */
-/* the backdrop and the two canvases share one steady frame: as tall as the screen with the browser
+/* the backdrop and the two canvases behind the text (the UV print, the WebGL passport) share one steady frame: as tall as the screen with the browser
    bars hidden (100lvh), so nothing stretches or jumps while a phone's address bar slides */
 body::before {
   content: ''; position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none;

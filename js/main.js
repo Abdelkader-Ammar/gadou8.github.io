@@ -4,9 +4,12 @@ import { renderContent, fillText } from './content.js';
 import { setLang } from './i18n.js';
 import { setupLangSwitch } from './langswitch.js';
 import { lerp, clamp, isMobile, viewH, measureViewH } from './util.js';
-import { renderer, scene, camera, world, book, setSize, DPR_MIN } from './three/stage.js';
+import { renderer, scene, camera, world, book, setSize, aimKey, DPR_MIN } from './three/stage.js';
 import { buildPages } from './three/pages.js';
-import { buildPassport, UVU } from './three/passport.js';
+import { clearPrints } from './three/print.js';
+import { buildPassport } from './three/passport.js';
+import { UVU } from './three/materials.js';
+import { CW, CH, CR, TOT } from './three/dims.js';
 import { poseAt, setView, LAST } from './choreo.js';
 import { uv, lamp, drawUV, resizeUV, refreshUVWords } from './uv.js';
 import { lenis, turns, setupScroll } from './scroll.js';
@@ -26,7 +29,8 @@ function resize() {
   if (isMobile() && w === lastW && Math.abs(h - lastH) < 160) return;
   lastW = w; lastH = h;
   setSize(w, h);
-  setView(w, h, camera.fov);
+  setView(w, h, camera.fov, innerHeight);
+  document.documentElement.classList.toggle('short', isMobile() && innerHeight < 720);   // tighter text (css/mobile.css)
   resizeUV();
 }
 addEventListener('resize', resize);
@@ -40,12 +44,11 @@ resize();
   camera.position.z = P.camZ;   // the landing distance (phones sit much further back): the outline must use it too
   world.position.set(P.x, P.y, P.lift);
   world.rotation.set(P.tilt + P.rx, P.ry, P.rz);
-  book.position.x = -0.445;   // closed: the cover is centred
+  book.position.x = -CW / 2;   // closed: the cover is centred
 }
-const COVER_W = 0.89, COVER_H = 0.89 * 2888 / 2048, COVER_Z = 0.054, COVER_R = 0.035;
 // the cover's edge in the book frame (y up, binding at x = 0, rounded on the open side), clockwise from the spine top
 const outlineLocal = (() => {
-  const pts = [], h = COVER_H / 2, W = COVER_W, R = COVER_R;
+  const pts = [], h = CH / 2, W = CW, R = CR;
   const line = (x0, y0, x1, y1, n) => { for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
   const arc = (cx, cy, a0, a1) => { for (let i = 0; i < 8; i++) { const a = a0 + (a1 - a0) * i / 8; pts.push([cx + R * Math.cos(a), cy + R * Math.sin(a)]); } };
   line(0, h, W - R, h, 48);
@@ -61,7 +64,8 @@ window.coverOutline = () => {
   world.updateMatrixWorld(true);
   camera.updateMatrixWorld();   // before the first frame is drawn, the camera's matrix still has its starting position
   return outlineLocal.map(([px, py]) => {
-    v3.set(px, py, COVER_Z); book.localToWorld(v3).project(camera);
+    const q = px / CW;   // the cover rests a little open: its free edge stands higher
+    v3.set(px, py, TOT + 0.027 * q * (0.45 + 0.375 * q)); book.localToWorld(v3).project(camera);
     return [(v3.x + 1) / 2 * innerWidth, (1 - v3.y) / 2 * viewH()];
   });
 };
@@ -69,7 +73,10 @@ window.coverOutline = () => {
 /* ---------------- print and build ---------------- */
 loader.progress(0.15);
 const fonts = ['700 30px "Space Grotesk"', '500 30px "Space Grotesk"', '400 30px "OCR-B"', '500 40px "Caveat"'];
-await Promise.race([new Promise(r => setTimeout(r, 4000)), Promise.all(fonts.map(f => document.fonts.load(f)))]);
+let inFonts = false;
+const fontsReady = Promise.all(fonts.map(f => document.fonts.load(f))).then(() => { inFonts = true; }, () => {});
+await Promise.race([new Promise(r => setTimeout(r, 4000)), fontsReady]);
+const lateFonts = !inFonts;   // a slow connection: print now with what there is, and again once they arrive
 
 loader.progress(0.3);
 const photo = await new Promise((ok, fail) => {
@@ -91,8 +98,13 @@ setupInvite();
 loader.progress(0.85);
 try { if (renderer.compileAsync) await renderer.compileAsync(scene, camera); } catch { /* compiles on first render instead */ }
 {
-  const maps = new Set();
-  scene.traverse(o => [].concat(o.material || []).forEach(m => ['map', 'normalMap', 'roughnessMap', 'alphaMap'].forEach(k => m[k] && maps.add(m[k]))));
+  const maps = new Set([UVU.uUvMap.value]);
+  scene.traverse(o => [].concat(o.material || []).forEach(m => {
+    ['map', 'normalMap', 'roughnessMap', 'alphaMap', 'bumpMap', 'emissiveMap'].forEach(k => m[k] && maps.add(m[k]));
+    (m.userData.textures || []).forEach(t => maps.add(t));
+    if (m.uniforms && m.uniforms.map) maps.add(m.uniforms.map.value);   // the stamps
+  }));
+  maps.delete(null); maps.delete(undefined);
   let n = 0;
   for (const t of maps) { renderer.initTexture(t); if (++n % 3 === 0) await new Promise(requestAnimationFrame); }
 }
@@ -106,7 +118,7 @@ const touched = () => { lastInput = performance.now(); };
 lenis.on('scroll', touched);
 addEventListener('loader-out', touched, { once: true });
 
-let spread = 0, vel = 0, reprinted = false, lastLift = 0;   // reprinted: a page was printed again and must be shown
+let vel = 0, reprinted = false;   // reprinted: a page was printed again and must be shown
 const lastPose = new Float32Array(17);   // the world matrix and camera distance last drawn
 function poseChanged() {
   const e = world.matrixWorld.elements;
@@ -117,10 +129,9 @@ function poseChanged() {
 }
 
 gsap.ticker.add(() => {
-  spread = lerp(spread, turns.reduce((a, b) => a + b, 0), 0.12);
-  const { open, inked } = passport.update(spread, invite.lift), idle = 1 - open;
-  const lifted = invite.lift !== lastLift; lastLift = invite.lift;   // the cover peeking open on the landing page
-  const P = poseAt(spread);
+  const target = turns.reduce((a, b) => a + b, 0);
+  const { at, open, inked, moving } = passport.update(target, invite.lift), idle = 1 - open;   // at: where the passport really is
+  const P = poseAt(at);
   // the idle float runs on its own clock, which pauses after 8 s without input (no GPU work while you read)
   const now = performance.now();
   if (now - lastInput < 8000) floatT += Math.min(50, now - lastTick) / 1000;
@@ -134,15 +145,16 @@ gsap.ticker.add(() => {
   world.rotation.x = lerp(world.rotation.x, P.tilt + P.rx + pointer.y * 0.05 - vel * 0.1, 0.08);
   world.rotation.z = lerp(world.rotation.z, P.rz + Math.sin(floatT * 0.6) * 0.025 * idle, 0.08);
   world.updateMatrixWorld();
+  aimKey();
 
-  const lampMoved = drawUV(Math.round(clamp(spread, 0, LAST)));
+  const lampMoved = drawUV(Math.round(clamp(at, 0, LAST)));
   const dpr = renderer.getPixelRatio();
   UVU.uLamp.value.set(lamp.x * dpr, (viewH() - lamp.y) * dpr);
   UVU.uUvR.value = 230 * dpr;
   UVU.uUvOn.value = uv.level;
 
   // draw only when something on screen changed: the passport moved, a stamp faded, or the lit lamp moved
-  if (poseChanged() || inked || reprinted || lifted || (lampMoved && uv.level > 0.002)) {
+  if (poseChanged() || inked || moving || reprinted || (lampMoved && uv.level > 0.002)) {
     reprinted = false;
     renderer.render(scene, camera);
     watchFrameRate(now);
@@ -178,6 +190,8 @@ setupLangSwitch(async l => {
   ScrollTrigger.refresh();
   await passport.reprint(() => { reprinted = true; });
 });
+
+if (lateFonts) fontsReady.then(() => { if (inFonts) { clearPrints(); passport.reprint(() => { reprinted = true; }); } });
 
 renderer.render(scene, camera);
 loader.done();
