@@ -19,12 +19,23 @@ export function setupInvite() {
 
   addEventListener('loader-out', () => gsap.delayedCall(1.6, () => peek.play()), { once: true });
 
-  // the first move away from the cover ends it for good
+  let speed = 0, last = [0, 0];   // how fast the cover is lifting, radians per second
+  peek.eventCallback('onUpdate', () => {
+    const t = gsap.ticker.time;
+    if (t > last[0]) { speed = (invite.lift - last[1]) / (t - last[0]); last = [t, invite.lift]; }
+  });
+
+  // the first move away from the cover ends it for good. A cover caught in the air opens from where it is: it coasts
+  // to a stop instead of dropping shut first, and what is left of the lift goes once the cover is open
   const stop = () => {
     if (lenis.scroll < 4) return;
     lenis.off('scroll', stop);
     peek.kill();
-    gsap.to(invite, { lift: 0, duration: 0.3, ease: 'power2.out' });
+    if (invite.lift) {
+      gsap.timeline()
+        .to(invite, { lift: Math.max(0, invite.lift + speed * 0.1), duration: 0.3, ease: 'power2.out' })
+        .to(invite, { lift: 0, duration: 0.8, ease: 'power2.inOut' }, '+=0.9');
+    }
     gsap.to(arrow, { y: 0, duration: 0.3 });
   };
   lenis.on('scroll', stop);

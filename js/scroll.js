@@ -149,21 +149,23 @@ function setupSnap(track, dist, inkProjects) {
   }
 
   /* wheel and trackpad: a gentle scroll steps one chapter; scrolling hard skims freely and lands on the nearest one */
-  const g = { on: false, t0: 0, strong: 0, skim: false, quiet: null };
+  // (timed by when the wheel moved, not when we hear of it: a slow frame must not split one flick into two)
+  const g = { on: false, t0: 0, last: -1e4, strong: 0, skim: false, quiet: null };
   const endGesture = () => {
     g.on = false;
     if (g.skim) { g.skim = false; glideTo(nearest(lenis.targetScroll)); }   // land where the skim was heading
   };
   addEventListener('wheel', e => {
     if (e.ctrlKey || !points.length) return;                // pinch zoom
-    const now = performance.now(), dir = Math.sign(e.deltaY);
+    const now = e.timeStamp, dir = Math.sign(e.deltaY), fresh = now - g.last > 200;
+    g.last = now; g.on = true;
     clearTimeout(g.quiet); g.quiet = setTimeout(endGesture, 200);
-    if (!g.on) { g.on = true; g.t0 = now; g.strong = 0; }
+    if (fresh) { g.t0 = now; g.strong = 0; }
     else if (Math.abs(e.deltaY) >= 18) g.strong++;
     if (!g.skim && g.strong >= 5 && now - g.t0 > 240) { g.skim = true; busy = false; goal = -1; }
     if (g.skim) return;                                     // skimming: Lenis scrolls freely
     e.preventDefault(); e.stopImmediatePropagation();       // otherwise the lock drives the scroll
-    if (g.strong === 0 && now === g.t0 && dir) step(dir);   // first event of a gesture: one chapter
+    if (fresh && dir) step(dir);   // first event of a gesture: one chapter
   }, { passive: false, capture: true });
 
   /* touch: the page follows the finger; a short swipe steps one chapter, a fast one skims ahead */

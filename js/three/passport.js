@@ -232,6 +232,7 @@ export async function buildPassport(pages) {
       v = clamp((next - at) / dt, was - COVER_FORCE * dt, was + COVER_FORCE * dt);
       next = Math.max(0, at + v * dt);
     }
+    if ((at - target) * (next - target) < 0) { next = target; v = 0; }   // never past it: a hair too far lifts the next page and drops it again
     at = next; speed = v;
   }
 
@@ -240,7 +241,7 @@ export async function buildPassport(pages) {
   function update(target, lift = 0) {
     const now = performance.now(), dt = clamp((now - clock) / 1000, 0.001, 0.0336); clock = now;   // below 30 fps time runs a little slow, so pages never skip through each other
     follow(target, dt);
-    const p = at, open = smooth(clamp(p)), phi = open * Math.PI;
+    const p = at, open = smooth(clamp(p)), phi = open * Math.PI, flexed = lift * (1 - open);
     // the stacks: a leaf leaves the right block as it lifts and joins the left block as it lands
     let gone = 0, landed = 0;
     leaves.forEach(L => { const t = L.hand / Math.PI; gone += Math.min(1, t / 0.12); landed += Math.max(0, (t - 0.88) / 0.12); });
@@ -250,7 +251,7 @@ export async function buildPassport(pages) {
 
     book.position.x = lerp(-CW / 2, 0, open);
     // at rest the cover never quite shuts: paper pushes back
-    const moved = cover.pose(phi, 0.03 * (1 - open) + lift * (1 - open));
+    const moved = cover.pose(phi, 0.03 * (1 - open) + flexed);
     lie.open = open; lie.bind = CT + 0.004 + 0.5 * Math.min(hL, hR);
     if (restack) {
       blockR.stack(hR); blockL.stack(open > 0.98 ? hL : 0);
@@ -282,7 +283,7 @@ export async function buildPassport(pages) {
       const flat = L.awake ? 0 : 1, f = L.front.material.sheet, b = L.back.material.sheet;
       f.air.value = b.air.value = 1 - L.flat; f.gutter.value = b.gutter.value = open;
       // the sheet hanging over each page, for the shade under it
-      f.wedge.value = L.awake ? Math.PI - L.turn : L === topR ? (last ? last.turn : Math.max(0.03, p < 1 ? phi + lift : Math.PI)) : Math.PI;
+      f.wedge.value = L.awake ? Math.PI - L.turn : L === topR ? (last ? last.turn : Math.max(0.03, p < 1 ? phi + flexed : Math.PI)) : Math.PI;
       b.wedge.value = L.awake ? L.turn : flat && first ? Math.PI - first.turn : Math.PI;
       const pass = tickets.find(t => t.leaf === i);
       if (pass) {   // it springs up as the page above turns away from its own, and is pressed flat again as they meet
@@ -295,7 +296,7 @@ export async function buildPassport(pages) {
       if (seen) drape(L.G, L, L.h);
       L.riders.forEach(r => drape(r.G, L, L.h, r.raise));
     });
-    endF.sheet.wedge.value = p < 1 ? Math.max(0.03, phi + lift) : first ? Math.PI - first.turn : Math.PI;
+    endF.sheet.wedge.value = p < 1 ? Math.max(0.03, phi + flexed) : first ? Math.PI - first.turn : Math.PI;
     endB.sheet.wedge.value = last ? last.turn : Math.PI;
     endF.sheet.gutter.value = endB.sheet.gutter.value = open;
 
