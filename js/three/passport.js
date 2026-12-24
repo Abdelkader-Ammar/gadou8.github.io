@@ -6,7 +6,7 @@ import { canvas, rand, smooth, clamp, lerp, isMobile } from '../util.js';
 import { CR, CT, PT, PW, PH, NLEAF, EPS, STACK, PX, PY, CW } from './dims.js';
 import { book, maxAniso } from './stage.js';
 import { texOf, reprintPages } from './pages.js';
-import { ticketArt, ticketNotches, uvArt, TICKET_W, TICKET_H } from './print.js';
+import { ticketArt, ticketBack, ticketNotches, uvArt, TICKET_W, TICKET_H } from './print.js';
 import { UVU, leather, paper, card, ink } from './materials.js';
 import { Cover } from './cover.js';
 import { Leaf, lie, sampler, restX, restZ, turnPages } from './paper.js';
@@ -28,27 +28,19 @@ function sheetGrid(rows, cols, at, uvAt) {
   g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx);
   return { g, pts, S: sampler(pts), rows, cols };
 }
-/** Where the points of a grid are on its leaf, written to out. A grid may have a second layout, `in`, blended in by `tuck`. */
-let spare = new Float32Array(0);
-function place(G, leaf, h, out) {
-  const k = G.tuck || 0;
-  if (k < 1) leaf.points(G.S, h, out);
-  if (!k) return;
-  if (k === 1) return leaf.points(G.in.S, h, out);
-  if (spare.length < out.length) spare = new Float32Array(out.length);
-  leaf.points(G.in.S, h, spare);
-  for (let i = 0; i < out.length; i++) out[i] += (spare[i] - out[i]) * k;
-}
-/** Lay a grid on its leaf, resting height h. raise(k): how far point k stands off the paper. */
-function drape(G, leaf, h, raise) {
-  const { g, pts, rows, cols } = G, P = g.attributes.position.array, N = g.attributes.normal.array;
-  place(G, leaf, h, P);
+/** The shape of a grid lying on a leaf, resting height h, written to P and N. raise(k): how far point k stands off the paper. */
+function shape({ S, pts, rows, cols }, leaf, h, raise, P, N) {
+  leaf.points(S, h, P);
   normals(P, N, rows, cols);
   if (raise) {
     for (let k = 0; k < pts.length; k++) { const r = raise(k); P[k * 3] += N[k * 3] * r; P[k * 3 + 1] += N[k * 3 + 1] * r; P[k * 3 + 2] += N[k * 3 + 2] * r; }
     normals(P, N, rows, cols);
   }
-  g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+}
+function drape(G, leaf, h, raise) {
+  const { position, normal } = G.g.attributes;
+  shape(G, leaf, h, raise, position.array, normal.array);
+  position.needsUpdate = normal.needsUpdate = true;
 }
 function normals(P, N, rows, cols) {
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
@@ -155,38 +147,85 @@ export async function buildPassport(pages) {
     return Object.assign(new Leaf(i === 0 ? 2.2 : i === 2 || i === 3 ? 2.6 : 1), { G, front: a, back: b, riders: [], h: 0, turn: 0 });
   });
 
-  /* boarding passes: longer than the passport is tall, so both ends stick out, until their page has turned: then only
-     blank backs would show behind the next pages, so the ends draw in behind the paper as it goes over (tuck) */
+  /* boarding passes: longer than the passport is tall, so both ends stick out, before and after their page has turned */
   const TL = 1.56, TWD = TL * TICKET_H / TICKET_W;
   const ON = [[2, 0.44, 0.035], [3, 0.47, -0.05]];   // [leaf, centre distance from the binding, tilt]
-  const TUCKED = 0.74;                               // length of a tucked pass, as a part of the whole
-  const notches = new THREE.CanvasTexture(ticketNotches()); notches.anisotropy = ANISO;
+  const past = y => clamp((Math.abs(y) - PH / 2 - 0.035) / (TL / 2 - PH / 2 - 0.035));   // how far past the page, 0..1, from one cell of the mesh beyond it
+  const notches = new THREE.CanvasTexture(ticketNotches()), plain = srgb(new THREE.CanvasTexture(ticketBack())); notches.anisotropy = plain.anisotropy = ANISO;
   const tickets = DATA.experience.slice(0, ON.length).map((flight, i) => {
     const t = srgb(new THREE.CanvasTexture(ticketArt(flight, i)));
-    const [leaf, sc, rot] = ON[i], L = leaves[leaf], bow = [], tucked = [];
+    const [leaf, sc, rot] = ON[i], L = leaves[leaf];
     // long side along the page, top of the art toward the binding
     // the corners are rounded in the mesh (the mask only punches the tear notches)
     const R = 34 / TICKET_W * TL, round = Array.from({ length: 9 }, (_, k) => (1 - Math.cos(k / 8 * Math.PI / 2)) * R / TWD), rows = [...round, ...Array.from({ length: 19 }, (_, k) => lerp(R / TWD, 1 - R / TWD, (k + 1) / 20)), ...round.map(d => 1 - d).reverse()];
     const G = sheetGrid(rows.length, 48, (q, _, __, j) => {
       const v = rows[j], c = Math.max(0, R - Math.min(v, 1 - v) * TWD), trim = R - Math.sqrt(R * R - c * c);
-      const s0 = (0.5 - v) * TWD, y0 = (q - 0.5) * (TL - 2 * trim), a = Math.abs(y0) / (TL / 2), b = Math.abs(s0) / (TWD / 2);
-      // card that has been in a pocket: the corners spring up off the page, and the ends that stick out of a shut passport sag
-      bow.push([0.0015 + 0.02 * a ** 3 + 0.007 * b * b * (0.4 + a) + 0.0025 * (1 + Math.sin(y0 * 4 + i * 2)), Math.abs(y0)]);
-      const on = y => [sc + s0 * Math.cos(rot) - y * Math.sin(rot), s0 * Math.sin(rot) + y * Math.cos(rot)];
-      tucked.push(on(y0 * TUCKED));
-      return [...on(y0), y0 / TL + 0.5, v];
+      const s0 = (0.5 - v) * TWD, y0 = (q - 0.5) * (TL - 2 * trim);
+      return [sc + s0 * Math.cos(rot) - y0 * Math.sin(rot), s0 * Math.sin(rot) + y0 * Math.cos(rot), y0 / TL + 0.5, v];
     }, p => [p[2], p[3]]);
-    G.in = { pts: tucked, S: sampler(tucked) }; G.tuck = 0;
     const front = new THREE.Mesh(G.g, card(notches, { map: t, color: '#faf8f3' }));
-    const back = new THREE.Mesh(G.g, card(notches, { color: '#d9d4c8', roughness: 0.75, side: THREE.BackSide }));
+    const back = new THREE.Mesh(G.g, card(notches, { map: plain, color: '#d9d4c8', roughness: 0.75, side: THREE.BackSide }));
     front.castShadow = front.receiveShadow = back.receiveShadow = true; front.frustumCulled = back.frustumCulled = false;
     book.add(front, back);
-    const sag = y => { const past = Math.max(0, y * (1 - (1 - TUCKED) * G.tuck) - PH / 2) / (TL / 2 - PH / 2); return -0.022 * past * past * (i ? 1 : 0.55); };
-    const ticket = { t, flight, i, leaf, G, shown: 0 };
+    // toward the desk, whichever way up the page lies. The pass underneath hangs lower, or they would cut through each
+    // other: that is the second one until the pages turn over, then the first
+    const droop = (y, up) => { const out = Math.max(0, Math.abs(y) - PH / 2 - 0.02) / (TL / 2 - PH / 2 - 0.02); return 0.022 * out * out * (0.775 + (i ? 0.375 : -0.375) * up); };   // up: 1 on the right, -1 turned over
+    const sag = y => { const up = Math.cos(L.turn); return -up * droop(y, up); };
+    // card that has been in a pocket: the corners spring up off the page, and the ends that stick out of a shut passport sag
+    const bow = (s0, y0) => { const a = Math.abs(y0) / (TL / 2), b = Math.abs(s0) / (TWD / 2); return 0.0015 + 0.02 * a ** 3 + 0.007 * b * b * (0.4 + a) + 0.0025 * (1 + Math.sin(y0 * 4 + i * 2)); };
+    const ticket = { t, flight, i, leaf, G, shown: 0, over: [0, 0] };   // over: how far its ends still stand above their rest, on the right and on the left
+    /** Where points of the page fall on this pass, [across, along] from its middle. */
+    ticket.under = pts => pts.map(([s, y]) => [(s - sc) * Math.cos(rot) + y * Math.sin(rot), y * Math.cos(rot) - (s - sc) * Math.sin(rot)]);
+    /** How far the pass stands off its page at those places. */
+    ticket.raise = places => { const B = places.map(p => bow(...p)); return k => 0.0006 + 0.0016 * (1 - L.flat) + lerp(sag(places[k][1]), B[k], ticket.shown); };
     L.load = 0.0045;
-    L.riders.push({ G, raise: k => 0.0006 + 0.0016 * (1 - L.flat) + 0.006 * G.tuck * (1 - G.tuck) + lerp(sag(bow[k][1]), bow[k][0], ticket.shown) });
+    const places = ticket.under(G.pts), ends = places.flatMap((_, k) => (Math.abs(G.pts[k][1]) > PH / 2 ? [k] : []));
+    L.riders.push({ G, raise: ticket.raise(places) });
+    /** The ends past the page land too: they never swing lower than where they come to rest, or than the other pass if that
+        lies there and hasn't settled yet. Returns whether they touched. */
+    ticket.land = P => {
+      const other = tickets[1 - i], below = [i ? 0 : other.over[0], i ? other.over[1] : 0], top = [0, 0];   // the first lies over the second on the right, under it on the left
+      let met = false;
+      for (const k of ends) {
+        const o = k * 3, x = P[o], left = x > 0 ? 0 : 1, up = 1 - 2 * left;
+        const out = Math.min(Math.abs(places[k][1]), Math.abs(P[o + 1]) + 0.03);   // a corner curled back over the page can't hang below it
+        const rest = restZ(Math.abs(x), P[o + 1], left ? L.hL : L.hR) + 0.0006 * up - droop(out, up);
+        const z = rest + below[left] * (left ? past(P[o + 1]) : 1);   // turned over, its own page lies on top of it: only the part past the page can rise
+        if (P[o + 2] < z) { P[o + 2] = z; met = true; }
+        top[left] = Math.max(top[left], P[o + 2] - rest - 0.001);
+      }
+      ticket.over = [L.turn < 0.3 ? top[0] : 0, L.turn > Math.PI - 0.3 ? top[1] : 0];
+      return met;
+    };
     return ticket;
   });
+  // past the edge of the page nothing keeps the two passes apart, so the second one yields to the first: it is always on
+  // the binding side of it. `first` is the first pass, worked out at the second one's own points
+  const [passA, passB] = tickets, first = (() => {
+    const at = passA.under(passB.G.pts), n = at.length * 3;
+    return { raise: passA.raise(at), P: new Float32Array(n), N: new Float32Array(n),
+      near: at.map(([s, y]) => smooth(clamp(1 - Math.max(0, Math.abs(s) - TWD / 2, Math.abs(y) - TL / 2) / 0.05))) };   // it fades out beside the card
+  })();
+  function part(P) {
+    const A = leaves[passA.leaf], B = leaves[passB.leaf], { G } = passB, { P: Q, N: M, near } = first;
+    if (Math.abs(A.turn - B.turn) > 1) return false;
+    shape(G, A, A.h, first.raise, Q, M);
+    let met = passA.land(Q);
+    for (let k = 0; k < near.length; k++) {
+      const o = k * 3, x = P[o] - Q[o], y = P[o + 1] - Q[o + 1], z = P[o + 2] - Q[o + 2];
+      if (!near[k] || x * x + y * y + z * z > 0.02) continue;
+      const miss = x * M[o] + y * M[o + 1] + z * M[o + 2] + 0.0004 + 0.004 * past(P[o + 1]) ** 2;   // about what they keep at rest
+      if (miss <= 0) continue;
+      met = true;
+      for (let m = 0; m < 3; m++) P[o + m] -= M[o + m] * miss * near[k];
+    }
+    return met;
+  }
+  /** After a pass has been laid on its page: what it touches. */
+  function touch(pass) {
+    const { G } = pass, { position, normal } = G.g.attributes, landed = pass.land(position.array), parted = pass === passB && part(position.array);
+    if (landed || parted) normals(position.array, normal.array, G.rows, G.cols);
+  }
 
   /* stamps: ink on the page itself. Each one draws the page's own triangles once more, only those it covers, so it lies
      exactly in the paper: it can't sink in, float, or show through the page above. Fading one never reprints the page */
@@ -288,13 +327,14 @@ export async function buildPassport(pages) {
       const pass = tickets.find(t => t.leaf === i);
       if (pass) {   // it springs up as the page above turns away from its own, and is pressed flat again as they meet
         const shown = smooth(clamp((leaves[i - 1].turn - L.turn - 1.05) / 1.9));
-        const tuck = smooth(clamp((L.turn - 1.5) / 1.1));
-        if (Math.abs(shown - pass.shown) > 1e-4 || tuck !== pass.G.tuck) { pass.shown = shown; pass.G.tuck = tuck; L.dirty = true; }
+        if (Math.abs(shown - pass.shown) > 1e-4) { pass.shown = shown; L.dirty = true; }
       }
       if (!(L.live || L.dirty || restack)) return;
       L.dirty = false;
       if (seen) drape(L.G, L, L.h);
       L.riders.forEach(r => drape(r.G, L, L.h, r.raise));
+      if (pass === passA) leaves[passB.leaf].dirty = true;   // the second pass makes room for the first
+      if (pass) touch(pass);
     });
     endF.sheet.wedge.value = p < 1 ? Math.max(0.03, phi + flexed) : first ? Math.PI - first.turn : Math.PI;
     endB.sheet.wedge.value = last ? last.turn : Math.PI;

@@ -20,7 +20,8 @@ const LIGHT = { half: 1.35, near: 0.5, far: 9, size: 0.24 };   // size: how wide
         const float N = float(${taps});
         const float SPREAD = ${((LIGHT.far - LIGHT.near) * LIGHT.size / (LIGHT.half * 2)).toFixed(4)};
         float phi = 6.2831853 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-        float sum = 0.0, hits = 0.0;
+        // straight up first: a card lying on another throws a shadow too thin for the wide search to find every time
+        float up = c.z - unpackRGBAToDepth(textureLod(map, c.xy, 0.0)), hits = step(1e-6, up), sum = up * hits;
         for (int i = 0; i < ${Math.round(taps * 0.6)}; i++) {
           vec2 o = vogel(i, float(${Math.round(taps * 0.6)}), phi) * 0.045;
           float d = unpackRGBAToDepth(textureLod(map, c.xy + o, 0.0)), z = c.z + dot(o, slope);

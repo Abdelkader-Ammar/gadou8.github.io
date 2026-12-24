@@ -268,6 +268,19 @@ export function ticketNotches() {
   return c;
 }
 
+/** The plain back of a pass, with the grey line of the cut round it: two of them on top of each other read as two. */
+export function ticketBack() {
+  const c = canvas(TICKET_W, TICKET_H), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, TICKET_W, TICKET_H);
+  const rim = (w, a) => {
+    g.strokeStyle = `rgba(74,62,44,${a})`; g.lineWidth = w * 2;
+    g.beginPath(); g.roundRect(0, 0, TICKET_W, TICKET_H, 34); g.stroke();
+    NOTCHES.forEach(([cx, cy]) => { g.beginPath(); g.arc(cx, cy, 22, 0, 7); g.stroke(); });
+  };
+  rim(7, 0.07); rim(2.5, 0.4);
+  return c;
+}
+
 /* ---------------- invisible ink ---------------- */
 // Under the UV lamp every page shows Carthage at night: the Antonine Baths columns on the shore,
 // the sea, an aurora, and the stars wired into a network.
